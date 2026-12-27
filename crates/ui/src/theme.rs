@@ -803,6 +803,8 @@ pub struct Components {
     /// Popup menus' frame.
     pub menu: Component,
     pub menu_item: Component,
+    /// Dialogs' box, where the header is laid out like the client's.
+    pub dialog: Component,
     pub top_bar: Component,
     pub page_bar: Component,
     pub status_bar: Component,
@@ -1259,11 +1261,14 @@ impl Theme {
         }
 
         ctx.set_visuals(v);
+        ctx.data_mut(|d| d.insert_temp(egui::Id::unique("theme-applied"), std::sync::Arc::new(self.clone())));
         let sp = self.spacing.clone();
         let text = self.typography.clone();
         let interact = self.dense(32.0);
         let k = self.density_text();
         let menu_pad = self.padding_of(menu);
+        // The client's menus are there at once; they don't fade in.
+        let fade = if self.is_client(Area::Header) { 0.0 } else { egui::Style::default().animation_time };
         ctx.global_style_mut(|s| {
             s.spacing.item_spacing = egui::vec2(sp.item, sp.item);
             s.spacing.button_padding = egui::vec2(sp.md + 2.0, sp.xs + 3.0);
@@ -1273,6 +1278,7 @@ impl Theme {
             s.spacing.scroll.floating = true;
             s.spacing.scroll.bar_inner_margin = 2.0;
             s.interaction.selectable_labels = false;
+            s.animation_time = fade;
             use egui::TextStyle::*;
             let f = |st: TextStyle| FontId::new(st.size * k, st.weight.family());
             s.text_styles = [
@@ -1284,6 +1290,11 @@ impl Theme {
             ]
             .into();
         });
+    }
+
+    /// The theme last applied to `ctx`, for shared pieces that aren't handed one.
+    pub fn current(ctx: &egui::Context) -> Option<std::sync::Arc<Theme>> {
+        ctx.data(|d| d.get_temp(egui::Id::unique("theme-applied")))
     }
 
     fn font_key(&self) -> String {
@@ -1321,6 +1332,7 @@ impl Components {
             ("check", &self.check),
             ("menu", &self.menu),
             ("menu_item", &self.menu_item),
+            ("dialog", &self.dialog),
             ("top_bar", &self.top_bar),
             ("page_bar", &self.page_bar),
             ("status_bar", &self.status_bar),

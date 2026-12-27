@@ -80,10 +80,11 @@ impl Store {
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             ui.spacing_mut().item_spacing.x = t.spacing.sm - 1.0;
             let gear = w::icon_box(ui, &t, icons::GEAR, t!("Store preferences"), false);
-            egui::Popup::from_toggle_button_response(&gear).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).width(t.dense(440.0)).show(|ui| {
+            egui::Popup::from_toggle_button_response(&gear).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).width(t.dense(440.0)).show(|ui| { w::menu_panel(ui, &t, |ui| {
                 use extensions::Extension;
                 ui.spacing_mut().item_spacing.y = t.spacing.xs;
                 self.settings(ui, ctx);
+});
             });
             let cart = ctx.state.cart.as_ref().map(|c| c.len()).unwrap_or(0);
             let r = w::sub_tab(ui, &t, t!("Cart"), v == View::Cart);
@@ -520,6 +521,7 @@ pub(super) fn store_card(ui: &mut Ui, t: &Theme, item: &Item, width: f32, owned:
     let img = Rect::from_min_size(rect.min + vec2(pad, pad), vec2(img_w, img_h));
     let mut out = CardOut { open: false, wish: false, hovered: false, img };
     if !ui.is_rect_visible(rect) {
+        w::preload(ui, img, &[&item.header]);
         return out;
     }
     let look = t.look(c, w::interact(ui, &resp, false));
@@ -578,6 +580,7 @@ pub(super) fn row_card(ui: &mut Ui, t: &Theme, item: &Item, width: f32, owned: b
     let img = Rect::from_min_size(rect.min + vec2(pad, pad), vec2((img_h * 460.0 / 215.0).round(), img_h));
     let mut out = CardOut { open: false, wish: false, hovered: false, img };
     if !ui.is_rect_visible(rect) {
+        w::preload(ui, img, &[&item.header]);
         return out;
     }
     let look = t.look(c, w::interact(ui, &resp, false));

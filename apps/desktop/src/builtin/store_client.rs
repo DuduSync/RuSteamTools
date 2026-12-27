@@ -12,6 +12,7 @@ use egui::{Align2, Color32, CornerRadius, CursorIcon, Rect, Sense, Stroke, Strok
 use extensions::Ctx;
 use i18n::t;
 use model::{AppId, art};
+use store::search::Search;
 use store::{Item, SaleArt, Section};
 use ui::theme::Interact;
 use ui::{Theme, icons, widgets as w};
@@ -37,7 +38,7 @@ type Menu = (&'static str, Vec<Option<(String, Go)>>);
 
 /// The column in the middle of `r`, or all of it with a margin when it's
 /// narrower.
-fn column(t: &Theme, r: Rect) -> Rect {
+pub(super) fn column(t: &Theme, r: Rect) -> Rect {
     let width = t.px(COLUMN).min(r.width() - t.px(100.0)).max(t.px(200.0));
     Rect::from_min_size(pos2((r.center().x - width / 2.0).round(), r.top()), vec2(width, r.height()))
 }
@@ -47,7 +48,7 @@ impl Store {
 
     fn client_menus(&mut self, signed_in: bool) -> Vec<Menu> {
         let row = |label: &str, go: Go| Some((label.to_string(), go));
-        let mut browse = vec![row(t!("All games, with filters"), Go::View(View::Browse)), None];
+        let mut browse = vec![row(t!("All Products"), Go::View(View::Products(Search::default().to_query()))), None];
         if let Some(Ok((_, sections))) = self.front_data() {
             browse.extend(sections.iter().map(|s| Some((i18n::tr_dyn(&s.title).to_string(), Go::View(View::Section(s.id.clone()))))));
             browse.push(None);
@@ -154,7 +155,7 @@ impl Store {
     }
 
     /// The bar's search field with the blue button at its end. Clicking the
-    /// button searches for what's typed.
+    /// button searches for what's typed, or shows every product.
     pub(super) fn client_search_field(&mut self, ui: &mut Ui, t: &Theme) -> egui::Response {
         let rect = ui.max_rect();
         let button = rect.with_min_x(rect.right() - rect.height());
@@ -167,7 +168,7 @@ impl Store {
         let (b, _) = boxed(ui, t, "store-search", button, &t.components.button_primary, false);
         w::icon_centered(ui.painter(), button.center(), icons::SEARCH, t.px(18.0), t.on_accent);
         let q = self.bar_query.trim().to_string();
-        if b.clicked() && !q.is_empty() {
+        if b.clicked() {
             self.start_search(q);
         }
         r.rect = rect;
@@ -399,7 +400,11 @@ impl Store {
         let on = t.look(panel, Interact { selected: true, ..Default::default() });
         for (i, it) in items.iter().enumerate() {
             let r = Rect::from_min_size(pos2(block.left() + pad, block.top() + pad + pitch * i as f32), vec2(block.width() - side - pad * 2.0, t.px(ROW)));
+            let img = Rect::from_min_size(r.min, vec2(t.px(ROW * 460.0 / 215.0), r.height()));
             if !ui.is_rect_visible(r) {
+                if w::nearly_visible(ui, r) && self.safe(it.app_id).is_some() {
+                    w::preload(ui, img, &[&it.header]);
+                }
                 continue;
             }
             if self.safe(it.app_id).is_none() {
@@ -418,7 +423,6 @@ impl Store {
                 ui.painter().rect_filled(r, CornerRadius::ZERO, t.overlay_dark(1));
             }
             let (text, dim) = if picked { (on.text, on.text.gamma_multiply(0.75)) } else { (rest.text, t.text_dim) };
-            let img = Rect::from_min_size(r.min, vec2(t.px(ROW * 460.0 / 215.0), r.height()));
             w::image_or_title(ui, t, img, &it.header, &it.name, CornerRadius::ZERO);
             if self.owned.contains(&it.app_id) {
                 flag(ui, t, img, t!("In library"), t.play, false);
@@ -572,7 +576,7 @@ fn flag(ui: &Ui, t: &Theme, img: Rect, label: &str, color: Color32, starred: boo
 }
 
 /// A filled five-pointed star (the icon font only has its outline).
-fn star(ui: &Ui, c: egui::Pos2, radius: f32, color: Color32) {
+pub(super) fn star(ui: &Ui, c: egui::Pos2, radius: f32, color: Color32) {
     let at = |i: usize| {
         let a = std::f32::consts::PI * (i as f32 / 5.0 - 0.5);
         c + vec2(a.cos(), a.sin()) * if i % 2 == 0 { radius } else { radius * 0.45 }
