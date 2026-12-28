@@ -1664,7 +1664,7 @@ pub fn report_dialog(app: &mut SteamApp, ctx: &egui::Context) {
 
     egui::Area::new(egui::Id::unique("report_backdrop"))
         .fixed_pos(ctx.content_rect().min)
-        .order(egui::Order::Foreground)
+        .order(egui::Order::Middle)
         .show(ctx, |ui| {
             let screen = ctx.content_rect();
             ui.painter().rect_filled(screen, 0.0, egui::Color32::from_black_alpha(150));
@@ -1673,6 +1673,7 @@ pub fn report_dialog(app: &mut SteamApp, ctx: &egui::Context) {
 
     egui::Window::new(t!("Report an issue"))
         .id(egui::Id::unique("report_dialog"))
+        .order(egui::Order::Foreground)
         .collapsible(false)
         .resizable(false)
         .anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0))
