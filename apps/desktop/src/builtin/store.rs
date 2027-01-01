@@ -94,6 +94,8 @@ pub struct Store {
     in_nav: bool,
     /// A free game being added to the account.
     free_pending: Option<AppId>,
+    /// A game being added via LuaTools ("Add via Lua").
+    lua_pending: Option<AppId>,
     /// Text in the Browse page's tag search box.
     tag_query: String,
     rt: tokio::runtime::Handle,
@@ -246,6 +248,7 @@ impl Store {
             nav_out: None,
             in_nav: false,
             free_pending: None,
+            lua_pending: None,
             tag_query: String::new(),
             itad_key: String::new(),
             price_log: Default::default(),
@@ -648,6 +651,15 @@ impl Extension for Store {
             }
             match result {
                 Ok(()) => ctx.toast(t!("Added to your library. You can install it from there.")),
+                Err(e) => ctx.toast(i18n::tr_dyn(e).to_string()),
+            }
+        }
+        if let client::Event::LuaAdd { app_id, result } = event {
+            if self.lua_pending == Some(*app_id) {
+                self.lua_pending = None;
+            }
+            match result {
+                Ok(()) => ctx.toast(t!("Added via LuaTools. Install it from your library.")),
                 Err(e) => ctx.toast(i18n::tr_dyn(e).to_string()),
             }
         }

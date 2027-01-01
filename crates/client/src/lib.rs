@@ -307,6 +307,10 @@ pub enum Command {
     /// Add a free-to-play game to the account, like Steam's "Play Game" /
     /// "Add to Library" on a free game's store page.
     RequestFreeLicense { app_id: AppId },
+    /// "Add via Lua" on any game's store page: fetch the LuaTools package
+    /// (`<appid>.lua` + `.manifest`s) from the sources, add the app to the
+    /// library and install it from there like an owned game.
+    LuaAdd { app_id: AppId },
     /// Download every subscribed Workshop item of an installed game that
     /// is missing or outdated (also done before each launch, like Steam).
     SyncWorkshop { app_id: AppId },
@@ -511,6 +515,7 @@ impl std::fmt::Debug for Command {
             Command::VerifyGame { game, steam_root } => f.debug_struct("VerifyGame").field("game", game).field("steam_root", steam_root).finish(),
             Command::CancelVerify { app_id } => f.debug_struct("CancelVerify").field("app_id", app_id).finish(),
             Command::RequestFreeLicense { app_id } => f.debug_struct("RequestFreeLicense").field("app_id", app_id).finish(),
+            Command::LuaAdd { app_id } => f.debug_struct("LuaAdd").field("app_id", app_id).finish(),
             Command::SyncWorkshop { app_id } => f.debug_struct("SyncWorkshop").field("app_id", app_id).finish(),
             Command::LoadWorkshopTags { app_id, language } => f.debug_struct("LoadWorkshopTags").field("app_id", app_id).field("language", language).finish(),
             Command::LoadWishlist => f.write_str("LoadWishlist"),
@@ -745,6 +750,9 @@ pub enum Event {
     VerifyFinished { app_id: AppId, result: Result<local::manage::VerifyReport, String> },
     /// Answer to [`Command::RequestFreeLicense`].
     FreeLicense { app_id: AppId, result: Result<(), String> },
+    /// Answer to [`Command::LuaAdd`]: the app is in the library now (an
+    /// [`Event::Apps`] with it follows), or why it couldn't be added.
+    LuaAdd { app_id: AppId, result: Result<(), String> },
     /// Workshop items were downloaded (or failed) for a game.
     WorkshopSync { app_id: AppId, result: Result<crate::workshop::Report, String> },
     WorkshopTags { app_id: AppId, result: Result<Vec<model::WorkshopTagCategory>, String> },

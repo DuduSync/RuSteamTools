@@ -1566,6 +1566,22 @@ async fn online(
                         sink(Event::FreeLicense { app_id, result });
                     });
                 }
+                Some(Command::LuaAdd { app_id }) => {
+                    let (conn, sink, apps_tx) = (conn.clone(), sink.clone(), apps_tx.clone());
+                    let current: Vec<OwnedApp> = st.apps.values().cloned().collect();
+                    tokio::spawn(async move {
+                        let result = match crate::lua::fetch_and_save(app_id).await {
+                            Ok(r) => {
+                                tracing::info!("LuaTools: {app_id} from {} ({} depot(s), {} manifest(s))", r.source, r.depots, r.manifests);
+                                let merged = crate::lua::merge(&conn, current).await;
+                                let _ = apps_tx.send(merged);
+                                Ok(())
+                            }
+                            Err(e) => Err(e),
+                        };
+                        sink(Event::LuaAdd { app_id, result });
+                    });
+                }
                 Some(Command::CartRemove { line_item_id }) => st.cart_remove(line_item_id, sink),
                 Some(Command::Screenshots(req)) => {
                     let (conn, sink, me, cell) = (st.conn.clone(), sink.clone(), st.me, st.download_cell.unwrap_or(st.cell_id));

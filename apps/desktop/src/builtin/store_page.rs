@@ -361,6 +361,16 @@ impl Store {
             } else {
                 ui.label(w::styled(price_text.clone().unwrap_or_default(), t.typography.price, t.text));
             }
+            // LuaTools: add any game to the library, owned or not.
+            if !owned {
+                let pending = self.lua_pending == Some(id);
+                let label = if pending { t!("Adding…") } else { t!("Add via Lua") };
+                let r = ui.add_enabled_ui(!pending, |ui| w::button(ui, t, Some(icons::PLUS), label, w::Kind::Secondary, w::Size::Md)).inner;
+                if r.on_hover_text(t!("Adds this game to your library via LuaTools, even if you don't own it")).clicked() {
+                    self.lua_pending = Some(id);
+                    ctx.send(Command::LuaAdd { app_id: id });
+                }
+            }
         });
     }
 
