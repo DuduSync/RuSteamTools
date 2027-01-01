@@ -20,7 +20,23 @@
 </p>
 
 <p align="center">
-  <img src="docs/media/en/store.png" alt="Pagina de loja do RuSteamTools com o botao Adicionar via Lua" width="100%">
+  <img alt="Downloads" src="https://img.shields.io/github/downloads/DuduSync/RuSteamTools/total?style=flat-square&label=downloads&color=2FB36B">
+  <img alt="Latest release downloads" src="https://img.shields.io/github/downloads/DuduSync/RuSteamTools/latest/total?style=flat-square&label=latest%20downloads&color=2FB36B">
+  <img alt="Views" src="https://visitor-badge.laobi.icu/badge?page_id=DuduSync.RuSteamTools&left_color=4F8CFF&right_color=2FB36B">
+  <img alt="Stars" src="https://img.shields.io/github/stars/DuduSync/RuSteamTools?style=flat-square&color=4F8CFF">
+  <img alt="Forks" src="https://img.shields.io/github/forks/DuduSync/RuSteamTools?style=flat-square&color=4F8CFF">
+</p>
+<p align="center">
+  <img alt="Rust" src="https://img.shields.io/badge/Rust-000000?style=flat-square&logo=rust&logoColor=white">
+  <img alt="Steam" src="https://img.shields.io/badge/Steam-1B2838?style=flat-square&logo=steam&logoColor=white">
+  <img alt="LuaTools" src="https://img.shields.io/badge/LuaTools-2FB36B?style=flat-square">
+  <img alt="egui" src="https://img.shields.io/badge/egui-4F8CFF?style=flat-square">
+  <img alt="Windows" src="https://img.shields.io/badge/Windows-0078D6?style=flat-square&logo=windows&logoColor=white">
+  <img alt="GPL-3.0-or-later" src="https://img.shields.io/badge/license-GPL--3.0--or--later-2FB36B?style=flat-square">
+</p>
+
+<p align="center">
+  <img src="docs/media/pt/store.png" alt="Pagina de loja do RuSteamTools com o botao Adicionar via Lua" width="100%">
 </p>
 
 # RuSteamTools
@@ -124,31 +140,31 @@ As atualizacoes automaticas funcionam so na copia instalada: **menu RuSteamTools
 <table>
   <tr>
     <td width="50%">
-      <img src="docs/media/en/library.png" alt="Biblioteca">
-      <p align="center"><sub><b>Biblioteca</b>: jogos recentes, colecoes, filtros dinamicos</sub></p>
+      <img src="docs/media/pt/library.png" alt="Biblioteca">
+      <p align="center"><sub><b>Biblioteca</b>: novidades, jogos recentes, colecao</sub></p>
     </td>
     <td width="50%">
-      <img src="docs/media/en/community.png" alt="Comunidade">
+      <img src="docs/media/pt/community.png" alt="Comunidade">
       <p align="center"><sub><b>Comunidade</b>: feed de atividades, capturas, analises</sub></p>
     </td>
   </tr>
   <tr>
     <td width="50%">
-      <img src="docs/media/en/profile.png" alt="Perfis">
+      <img src="docs/media/pt/profile.png" alt="Perfis">
       <p align="center"><sub><b>Perfis</b>: fundos animados, insignias, vitrines</sub></p>
     </td>
     <td width="50%">
-      <img src="docs/media/en/inventory.png" alt="Inventario">
+      <img src="docs/media/pt/inventory.png" alt="Inventario">
       <p align="center"><sub><b>Inventario</b>: precos do Mercado ao vivo e historico de ordens</sub></p>
     </td>
   </tr>
   <tr>
     <td width="50%">
-      <img src="docs/media/en/bigpicture.gif" alt="Big Picture">
+      <img src="docs/media/pt/bigpicture.png" alt="Big Picture">
       <p align="center"><sub><b>Big Picture</b>: interface de TV para controle</sub></p>
     </td>
     <td width="50%">
-      <p align="center"><sub>As imagens acima foram capturadas do SteamInRust original com dados de exemplo (<code>--demo</code>), no tema padrao (baseado no <a href="https://www.figma.com/community/file/1302616100790619521/steam-redesign">Steam Redesign</a> de Juxtopposed). O banner e a captura da loja sao do RuSteamTools.</sub></p>
+      <p align="center"><sub>Todas as capturas acima sao do RuSteamTools com dados de exemplo (<code>--demo</code>), no tema estilo Steam.</sub></p>
     </td>
   </tr>
 </table>
@@ -272,6 +288,22 @@ GPL-3.0-or-later: veja [LICENSE](LICENSE). Versoes do upstream lancadas antes da
   <a href="docs/parity.md"><b>Parity</b></a>
 </p>
 
+<p align="center">
+  <img alt="Downloads" src="https://img.shields.io/github/downloads/DuduSync/RuSteamTools/total?style=flat-square&label=downloads&color=2FB36B">
+  <img alt="Latest release downloads" src="https://img.shields.io/github/downloads/DuduSync/RuSteamTools/latest/total?style=flat-square&label=latest%20downloads&color=2FB36B">
+  <img alt="Views" src="https://visitor-badge.laobi.icu/badge?page_id=DuduSync.RuSteamTools&left_color=4F8CFF&right_color=2FB36B">
+  <img alt="Stars" src="https://img.shields.io/github/stars/DuduSync/RuSteamTools?style=flat-square&color=4F8CFF">
+  <img alt="Forks" src="https://img.shields.io/github/forks/DuduSync/RuSteamTools?style=flat-square&color=4F8CFF">
+</p>
+<p align="center">
+  <img alt="Rust" src="https://img.shields.io/badge/Rust-000000?style=flat-square&logo=rust&logoColor=white">
+  <img alt="Steam" src="https://img.shields.io/badge/Steam-1B2838?style=flat-square&logo=steam&logoColor=white">
+  <img alt="LuaTools" src="https://img.shields.io/badge/LuaTools-2FB36B?style=flat-square">
+  <img alt="egui" src="https://img.shields.io/badge/egui-4F8CFF?style=flat-square">
+  <img alt="Windows" src="https://img.shields.io/badge/Windows-0078D6?style=flat-square&logo=windows&logoColor=white">
+  <img alt="GPL-3.0-or-later" src="https://img.shields.io/badge/license-GPL--3.0--or--later-2FB36B?style=flat-square">
+</p>
+
 A native, unofficial Steam desktop client written in Rust with [egui](https://github.com/emilk/egui), forked from [SteamInRust](https://github.com/madonchik123/SteamInRust) and with the **LuaTools** pipeline built in: add games you don't own to your library from any store page, then install and play them like any other game.
 
 No Chromium, no `steamwebhelper.exe` swarm: one GPU-rendered process that talks directly to Steam's servers.
@@ -363,7 +395,7 @@ Auto-updates work on the installed copy only: **RuSteamTools menu, Check for upd
   <tr>
     <td width="50%">
       <img src="docs/media/en/library.png" alt="Library">
-      <p align="center"><sub><b>Library</b>: recent games, collections, dynamic filters</sub></p>
+      <p align="center"><sub><b>Library</b>: what's new, recent games, collection</sub></p>
     </td>
     <td width="50%">
       <img src="docs/media/en/community.png" alt="Community">
@@ -382,11 +414,11 @@ Auto-updates work on the installed copy only: **RuSteamTools menu, Check for upd
   </tr>
   <tr>
     <td width="50%">
-      <img src="docs/media/en/bigpicture.gif" alt="Big Picture">
+      <img src="docs/media/en/bigpicture.png" alt="Big Picture">
       <p align="center"><sub><b>Big Picture</b>: controller-first TV interface</sub></p>
     </td>
     <td width="50%">
-      <p align="center"><sub>Screenshots from the upstream SteamInRust with <code>--demo</code> sample data in the default theme (based on <a href="https://www.figma.com/community/file/1302616100790619521/steam-redesign">Steam Redesign</a> by Juxtopposed). The banner and the store capture are from RuSteamTools.</sub></p>
+      <p align="center"><sub>All screenshots above are from RuSteamTools with <code>--demo</code> sample data, in the Steam-like theme.</sub></p>
     </td>
   </tr>
 </table>

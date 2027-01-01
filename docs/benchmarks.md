@@ -233,10 +233,6 @@ captions. They're kept out of git in `media/`:
 | `steaminrust-vs-steam-idle-{en,ru}.mp4` | Both clients idling on the library with live RAM, CPU and process counters from that take, then the middle results and install size |
 | `steaminrust-tour-{en,ru}.mp4` | SteamInRust's store, a trailer, the library, the Shift+Tab overlay, inventory and market, listings, chat and profile, in `--demo` mode with sample data |
 
-[`docs/media/en/startup-race.gif`](media/en/startup-race.gif) and
-[`docs/media/ru/startup-race.gif`](media/ru/startup-race.gif), the race in the
-README, were recorded in this run (19 November), with the redesign.
-
 Each client was recorded on its own, never both at once. In the race video the
 two launches are lined up using a marker the harness shows at the moment of
 launch. A recorded take is a single run, so its time can differ from the middle result.

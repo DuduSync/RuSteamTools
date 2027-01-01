@@ -208,7 +208,9 @@ impl Store {
             Some(Ok(r)) => {
                 let p = feed.pending.take().unwrap();
                 let items: Vec<Found> = r.items.into_iter().filter(|i| matches!(i.product, Product::App(_))).collect();
-                feed.shelves.push(Shelf { title: p.title, query: p.query, items });
+                if !items.is_empty() {
+                    feed.shelves.push(Shelf { title: p.title, query: p.query, items });
+                }
                 feed.next += 1;
             }
             Some(Err(e)) => {

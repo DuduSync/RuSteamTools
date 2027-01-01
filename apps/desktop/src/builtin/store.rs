@@ -675,7 +675,7 @@ impl Extension for Store {
         self.in_nav = true;
         self.nav_out = None;
         match arg {
-            Some(a) if a.starts_with("section:") => self.open(View::Section(a.trim_start_matches("section:").to_string())),
+            Some(a) if a.starts_with("section:") => self.open_section(a.trim_start_matches("section:")),
             Some(a) if a.starts_with("search:") => self.start_search(a.trim_start_matches("search:").to_string()),
             Some(a) if a.starts_with("products:") => self.open(View::Products(a.trim_start_matches("products:").to_string())),
             Some(a) if a.starts_with("developer:") || a.starts_with("publisher:") => {
