@@ -3,7 +3,7 @@
 //!   cargo xtask package          release in target/package/dist: the setup
 //!                                (with the app inside), a portable zip and
 //!                                SHA256SUMS.txt. The release workflows run it.
-//!                                On macOS: SteamInRust.app in a .dmg and
+//!                                On macOS: RuSteamTools.app in a .dmg and
 //!                                SHA256SUMS-macos.txt.
 //!   cargo xtask steamclient32    the 32-bit steamclient DLL for 32-bit games,
 //!     [--release]                where a debug/release build of the app finds it.
@@ -111,7 +111,7 @@ fn package() -> Result {
 fn package_windows() -> Result {
     let root = root();
     let version = version(&root)?;
-    println!("Packaging SteamInRust {version}");
+    println!("Packaging RuSteamTools {version}");
 
     let pkg = root.join("target").join("package");
     let stage = pkg.join("stage");
@@ -121,9 +121,9 @@ fn package_windows() -> Result {
         fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }
 
-    cargo(&root, &["build", "--release", "-p", "steam-rs", "-p", "steamclient"], &[], None)?;
+    cargo(&root, &["build", "--release", "-p", "rusteamtools", "-p", "steamclient"], &[], None)?;
     let release = root.join("target").join("release");
-    copy(&release.join("steam-rs.exe"), &stage.join("steam-rs.exe"))?;
+    copy(&release.join("rusteamtools.exe"), &stage.join("rusteamtools.exe"))?;
     // Same names as Valve's files: steamclient64.dll for 64-bit games and
     // steamclient.dll for 32-bit ones. Some games load them by bare name
     // instead of reading the registry path (#179).
@@ -146,8 +146,8 @@ fn package_windows() -> Result {
     zip_dir(&stage, &payload)?;
 
     cargo(&root, &["build", "--release", "-p", "installer"], &[("SIR_PAYLOAD", payload.as_os_str())], None)?;
-    copy(&release.join("SteamInRust-Setup.exe"), &dist.join(format!("SteamInRust-Setup-{version}.exe")))?;
-    copy(&payload, &dist.join(format!("SteamInRust-{version}-portable.zip")))?;
+    copy(&release.join("RuSteamTools-Setup.exe"), &dist.join(format!("RuSteamTools-Setup-{version}.exe")))?;
+    copy(&payload, &dist.join(format!("RuSteamTools-{version}-portable.zip")))?;
 
     // LF line endings and no BOM, like sha256sum writes.
     let mut files: Vec<_> = fs::read_dir(&dist).map_err(|e| e.to_string())?.flatten().map(|e| e.path()).collect();
@@ -165,13 +165,13 @@ fn package_windows() -> Result {
     Ok(())
 }
 
-/// macOS: `SteamInRust.app` (unsigned, ad-hoc code signature) inside a
+/// macOS: `RuSteamTools.app` (unsigned, ad-hoc code signature) inside a
 /// disk image with a link to Applications, plus its checksum.
 #[cfg(target_os = "macos")]
 fn package_macos() -> Result {
     let root = root();
     let version = version(&root)?;
-    println!("Packaging SteamInRust {version} for macOS");
+    println!("Packaging RuSteamTools {version} for macOS");
     let pkg = root.join("target").join("package");
     let stage = pkg.join("stage");
     let dist = pkg.join("dist");
@@ -182,12 +182,12 @@ fn package_macos() -> Result {
     let app_bin = steam_rs_mac(true)?;
     let steamclient = steamclient_mac(true)?;
 
-    let app = stage.join("SteamInRust.app");
+    let app = stage.join("RuSteamTools.app");
     let (macos, resources) = (app.join("Contents").join("MacOS"), app.join("Contents").join("Resources"));
     for dir in [&macos, &resources] {
         fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }
-    copy(&app_bin, &macos.join("steam-rs"))?;
+    copy(&app_bin, &macos.join("rusteamtools"))?;
     // What games load for Steam features (see client/src/ipctool.rs).
     copy(&steamclient, &macos.join("steamclient.dylib"))?;
     // Steam Play: what Windows games load inside CrossOver/Wine (client/src/compat.rs).
@@ -213,8 +213,8 @@ fn package_macos() -> Result {
     run(Command::new("codesign").args(["--force", "--deep", "--sign", "-"]).arg(&app))?;
     std::os::unix::fs::symlink("/Applications", stage.join("Applications")).map_err(|e| e.to_string())?;
 
-    let dmg = dist.join(format!("SteamInRust-{version}-macos.dmg"));
-    run(Command::new("hdiutil").args(["create", "-volname", "SteamInRust", "-fs", "HFS+", "-format", "UDZO", "-ov", "-srcfolder"]).arg(&stage).arg(&dmg))?;
+    let dmg = dist.join(format!("RuSteamTools-{version}-macos.dmg"));
+    run(Command::new("hdiutil").args(["create", "-volname", "RuSteamTools", "-fs", "HFS+", "-format", "UDZO", "-ov", "-srcfolder"]).arg(&stage).arg(&dmg))?;
 
     let bytes = fs::read(&dmg).map_err(|e| e.to_string())?;
     let hash: String = Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect();
@@ -226,7 +226,7 @@ fn package_macos() -> Result {
 }
 
 /// Universal macOS binary (Apple Silicon + Intel) in one file:
-/// target/<profile>/steam-rs.
+/// target/<profile>/rusteamtools.
 #[cfg(target_os = "macos")]
 fn steam_rs_mac(release: bool) -> Result<PathBuf> {
     let root = root();
@@ -234,7 +234,7 @@ fn steam_rs_mac(release: bool) -> Result<PathBuf> {
     let mut parts = Vec::new();
     for target in ["aarch64-apple-darwin", "x86_64-apple-darwin"] {
         run(Command::new("rustup").args(["target", "add", target]))?;
-        let mut args = vec!["build", "-p", "steam-rs", "--target", target];
+        let mut args = vec!["build", "-p", "rusteamtools", "--target", target];
         if release {
             args.push("--release");
         }
@@ -245,9 +245,9 @@ fn steam_rs_mac(release: bool) -> Result<PathBuf> {
             _ => "-C link-arg=-Wl,-rpath,/usr/lib/swift".into(),
         };
         cargo(&root, &args, &[("RUSTFLAGS", rustflags.as_ref())], None)?;
-        parts.push(root.join("target").join(target).join(profile).join("steam-rs"));
+        parts.push(root.join("target").join(target).join(profile).join("rusteamtools"));
     }
-    let out = root.join("target").join(profile).join("steam-rs");
+    let out = root.join("target").join(profile).join("rusteamtools");
     fs::create_dir_all(out.parent().unwrap()).map_err(|e| e.to_string())?;
     run(Command::new("lipo").arg("-create").args(&parts).arg("-output").arg(&out))?;
     Ok(out)
@@ -347,13 +347,13 @@ fn info_plist(version: &str) -> String {
 <plist version="1.0">
 <dict>
 	<key>CFBundleName</key>
-	<string>SteamInRust</string>
+	<string>RuSteamTools</string>
 	<key>CFBundleDisplayName</key>
-	<string>SteamInRust</string>
+	<string>RuSteamTools</string>
 	<key>CFBundleIdentifier</key>
-	<string>io.github.madonchik123.steaminrust</string>
+	<string>io.github.dudusync.rusteamtools</string>
 	<key>CFBundleExecutable</key>
-	<string>steam-rs</string>
+	<string>rusteamtools</string>
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
 	<key>CFBundlePackageType</key>
@@ -369,7 +369,7 @@ fn info_plist(version: &str) -> String {
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>SteamInRust uses your microphone for Steam voice chat.</string>
+	<string>RuSteamTools uses your microphone for Steam voice chat.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>MIT License. Not affiliated with Valve.</string>
 	<key>CFBundleURLTypes</key>

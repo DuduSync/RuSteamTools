@@ -154,7 +154,7 @@ mod tests {
     }
 
     /// Horizon Forbidden West said "Steam is not running" when an elevated
-    /// shell had started SteamInRust.
+    /// shell had started RuSteamTools.
     #[test]
     fn games_can_see_us_after_an_elevated_program_started_us() {
         drop_debug_privilege();

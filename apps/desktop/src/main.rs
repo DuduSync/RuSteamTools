@@ -34,6 +34,9 @@ mod updater;
 mod window_icon;
 
 fn main() -> eframe::Result {
+    // First thing: move the old SteamInRust config/cache folders to the
+    // RuSteamTools names (no-op when they are already there).
+    client::store::migrate_legacy_dirs();
     // The elevated helper for a game's first-time setup (install scripts):
     // runs the steps it was given and exits, no window.
     let args: Vec<String> = std::env::args().collect();
@@ -68,13 +71,13 @@ fn main() -> eframe::Result {
     use tracing_subscriber::prelude::*;
     let filter = || tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info,eframe=warn,egui_glow=warn".into());
     // STEAMINRUST_LOG_FILE overrides the default file; otherwise write to
-    // `<logs_dir>/steaminrust.log` so Help -> Open logs folder isn't empty.
+    // `<logs_dir>/rusteamtools.log` so Help -> Open logs folder isn't empty.
     let log_path = std::env::var_os("STEAMINRUST_LOG_FILE")
         .map(std::path::PathBuf::from)
         .or_else(|| {
             let dir = diagnostics::logs_dir()?;
             let _ = std::fs::create_dir_all(&dir);
-            Some(dir.join("steaminrust.log"))
+            Some(dir.join("rusteamtools.log"))
         });
     let file = log_path.and_then(|p| {
         let too_big = std::fs::metadata(&p).is_ok_and(|m| m.len() > 5 * 1024 * 1024);
@@ -109,7 +112,7 @@ fn main() -> eframe::Result {
         persist_window: !app::offscreen(),
         // Our own title bar (see chrome.rs) instead of the Windows one.
         viewport: chrome::frame(viewport)
-            .with_title("SteamInRust")
+            .with_title("RuSteamTools")
             // Starts at sign-in size; the app resizes itself after sign-in.
             .with_inner_size([720.0, 470.0])
             // macOS: the GL setup is chosen with the first window; only a
@@ -119,5 +122,5 @@ fn main() -> eframe::Result {
             .with_icon(std::sync::Arc::new(egui::IconData { rgba: ui::brand::icon_rgba(256), width: 256, height: 256 })),
         ..Default::default()
     };
-    eframe::run_native("SteamInRust", options, Box::new(move |cc| Ok(Box::new(app::SteamApp::new(cc, link)))))
+    eframe::run_native("RuSteamTools", options, Box::new(move |cc| Ok(Box::new(app::SteamApp::new(cc, link)))))
 }

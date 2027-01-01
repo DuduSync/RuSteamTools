@@ -492,7 +492,7 @@ pub fn wake(main: &egui::Context, delay: Duration) {
 }
 
 /// How hard the in-game overlay works, logged once a second at debug level
-/// (`RUST_LOG=steam_rs::ingame=debug`): UI runs, their time, bytes sent, and
+/// (`RUST_LOG=rusteamtools::ingame=debug`): UI runs, their time, bytes sent, and
 /// which window's frames drove them.
 #[derive(Default)]
 struct Stats {

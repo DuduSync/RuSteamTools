@@ -144,7 +144,7 @@ impl Downloads {
 
 impl Extension for Downloads {
     fn manifest(&self) -> Manifest {
-        Manifest { id: "downloads", name: "Downloads", author: "SteamInRust", description: "Download queue and settings", core: true, ..Manifest::DEFAULT }
+        Manifest { id: "downloads", name: "Downloads", author: "RuSteamTools", description: "Download queue and settings", core: true, ..Manifest::DEFAULT }
     }
 
     fn pages(&self) -> Vec<PageSpec> {
@@ -914,7 +914,7 @@ impl Downloads {
         let timer = w::card(t).show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.label(w::body_l(t, t!("Temporary speed limit"), t.text));
-            ui.label(w::body_s(t, t!("Your usual bandwidth setting resumes when the timer ends or you restart SteamInRust."), t.text_dim));
+            ui.label(w::body_s(t, t!("Your usual bandwidth setting resumes when the timer ends or you restart RuSteamTools."), t.text_dim));
             ui.horizontal_wrapped(|ui| {
                 if let Some(end) = self.limit_until {
                     let left = end.saturating_duration_since(Instant::now());
@@ -978,7 +978,7 @@ impl Downloads {
                 ui.end_row();
             });
             ui.add_space(t.spacing.sm - 2.0);
-            ui.label(w::body_s(t, t!("SteamInRust measures Steam's content servers and uses the fastest one, reuses unchanged parts of games when updating, and checks every piece as it arrives."), t.text_faint));
+            ui.label(w::body_s(t, t!("RuSteamTools measures Steam's content servers and uses the fastest one, reuses unchanged parts of games when updating, and checks every piece as it arrives."), t.text_faint));
         });
         self.sync_limits(ctx);
     }

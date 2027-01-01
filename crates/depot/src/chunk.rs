@@ -99,7 +99,7 @@ pub fn hex(bytes: &[u8]) -> String {
 mod tests {
     use super::*;
 
-    /// "SteamInRust unpacks this. ", 40 times, the way Steam packs older games.
+    /// "RuSteamTools unpacks this. ", 40 times, the way Steam packs older games.
     const LZMA_CHUNK: &str = "565a61000000005d0000100000299d08a624baca3e51aa69873657dbfc2d995f95af3fc01376100e6a40326af5c1969b8833ccfffff41f400000000000100400007a76";
 
     fn unhex(s: &str) -> Vec<u8> {
@@ -108,7 +108,7 @@ mod tests {
 
     #[test]
     fn decodes_an_lzma_chunk() {
-        assert_eq!(decompress(&unhex(LZMA_CHUNK)).unwrap(), "SteamInRust unpacks this. ".repeat(40).as_bytes());
+        assert_eq!(decompress(&unhex(LZMA_CHUNK)).unwrap(), "RuSteamTools unpacks this. ".repeat(40).as_bytes());
     }
 
     #[test]

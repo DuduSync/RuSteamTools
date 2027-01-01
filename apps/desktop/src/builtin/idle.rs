@@ -451,7 +451,7 @@ impl Idle {
                 ui.vertical(|ui| {
                     ui.set_max_width((ui.available_width() - t.dense(70.0)).max(80.0));
                     ui.label(w::text_semibold(t!("Start farming on launch"), t.typography.body_m.size, t.text));
-                    ui.label(w::body_s(t, t!("Begins automatically when SteamInRust opens."), t.text_dim));
+                    ui.label(w::body_s(t, t!("Begins automatically when RuSteamTools opens."), t.text_dim));
                 });
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     w::toggle(ui, t, &mut self.settings.autostart);
@@ -536,7 +536,7 @@ impl Extension for Idle {
         Manifest {
             id: "idle",
             name: "Idle farming",
-            author: "SteamInRust",
+            author: "RuSteamTools",
             description: "Farm hours in several games without launching them",
             core: true,
             ..Manifest::DEFAULT

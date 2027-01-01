@@ -420,9 +420,9 @@ impl Library {
         };
         if !langs.is_empty() {
             section(ui, t, t!("Language"), t!("Which language to download for this game."), |ui| {
-                let current = if s.language.is_empty() { t!("Same as SteamInRust").to_string() } else { s.language.clone() };
+                let current = if s.language.is_empty() { t!("Same as RuSteamTools").to_string() } else { s.language.clone() };
                 w::combo(ui, t, ("game-lang", app), &current, Some(ui.available_width().min(240.0)), |ui| {
-                    if w::option(ui, t, s.language.is_empty(), t!("Same as SteamInRust")) {
+                    if w::option(ui, t, s.language.is_empty(), t!("Same as RuSteamTools")) {
                         s.language.clear();
                     }
                     for l in &langs {
@@ -1080,7 +1080,7 @@ impl Library {
     /// Custom artwork, like Steam's: each picture with Change and Clear, and
     /// where the logo sits on the background.
     fn tab_custom(&mut self, ui: &mut Ui, t: &Theme, app: AppId) {
-        ui.label(w::body_m(t, t!("Pictures you pick are copied into SteamInRust's own folder. Pictures set in Steam show here too."), t.text_dim));
+        ui.label(w::body_m(t, t!("Pictures you pick are copied into RuSteamTools's own folder. Pictures set in Steam show here too."), t.text_dim));
         ui.add_space(t.spacing.sm);
         for kind in ArtKind::ALL {
             let (title, body, size) = art_info(kind);
@@ -1176,7 +1176,7 @@ impl Library {
             ui.add(egui::TextEdit::singleline(&mut g.args).hint_text("-novid -fullscreen").desired_width(f32::INFINITY).margin(vec2(10.0, 8.0))).with_edit_menu();
             ui.add_space(t.spacing.lg);
             if g.from_steam {
-                ui.label(w::body_s(t, t!("Added in Steam. Changes here stay in SteamInRust; Steam's own list isn't changed."), t.text_faint));
+                ui.label(w::body_s(t, t!("Added in Steam. Changes here stay in RuSteamTools; Steam's own list isn't changed."), t.text_faint));
                 ui.add_space(t.spacing.sm);
             }
             ui.horizontal_wrapped(|ui| {

@@ -86,7 +86,7 @@ impl std::ops::DerefMut for Theme {
 }
 
 impl Default for Theme {
-    /// The default theme ("SteamInRust").
+    /// The default theme ("RuSteamTools").
     fn default() -> Self {
         crate::themes::default_theme()
     }
@@ -438,7 +438,7 @@ pub enum Corners {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Arrangement {
-    /// SteamInRust's own arrangement.
+    /// RuSteamTools's own arrangement.
     #[default]
     App,
     /// Laid out like the official desktop client.

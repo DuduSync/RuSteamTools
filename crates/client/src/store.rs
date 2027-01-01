@@ -59,18 +59,18 @@ fn current_uid() -> u32 {
 fn fallback_config_dir() -> PathBuf {
     #[cfg(unix)]
     {
-        PathBuf::from(format!("/tmp/steaminrust-{}", current_uid()))
+        PathBuf::from(format!("/tmp/rusteamtools-{}", current_uid()))
     }
     #[cfg(windows)]
     {
         std::env::var_os("LOCALAPPDATA")
             .filter(|v| !v.is_empty())
-            .map(|base| PathBuf::from(base).join("SteamInRust"))
-            .unwrap_or_else(|| std::env::temp_dir().join("SteamInRust"))
+            .map(|base| PathBuf::from(base).join("RuSteamTools"))
+            .unwrap_or_else(|| std::env::temp_dir().join("RuSteamTools"))
     }
     #[cfg(not(any(unix, windows)))]
     {
-        std::env::temp_dir().join("SteamInRust")
+        std::env::temp_dir().join("RuSteamTools")
     }
 }
 
@@ -81,11 +81,11 @@ fn resolve_config_dir(primary: Option<PathBuf>) -> PathBuf {
 }
 
 pub fn config_dir() -> PathBuf {
-    resolve_config_dir(directories::ProjectDirs::from("dev", "SteamInRust", "SteamInRust").map(|d| d.config_dir().to_path_buf()))
+    resolve_config_dir(directories::ProjectDirs::from("dev", "RuSteamTools", "RuSteamTools").map(|d| d.config_dir().to_path_buf()))
 }
 
 pub(crate) fn ensure_private_dir(dir: &std::path::Path) -> std::io::Result<()> {
-    let base = directories::ProjectDirs::from("dev", "SteamInRust", "SteamInRust")
+    let base = directories::ProjectDirs::from("dev", "RuSteamTools", "RuSteamTools")
         .map(|d| d.config_dir().to_path_buf())
         .unwrap_or_else(fallback_config_dir);
     ensure_private_dir_at(dir, Some(&base))
@@ -354,16 +354,33 @@ pub fn remove(account: &str) {
 mod secrets {
     use super::SavedAccount;
 
-    const SERVICE: &str = "dev.SteamInRust.SteamInRust";
+    const SERVICE: &str = "dev.RuSteamTools.RuSteamTools";
+    /// Service name before the rename (SteamInRust); read once so a saved
+    /// sign-in isn't lost, then moved to [`SERVICE`].
+    const LEGACY_SERVICE: &str = "dev.SteamInRust.SteamInRust";
 
     fn entry(kind: &str, account: &str) -> keyring::Result<keyring::Entry> {
         keyring::Entry::new(&format!("{SERVICE}.{kind}"), &account.to_lowercase())
     }
 
+    fn legacy_entry(kind: &str, account: &str) -> keyring::Result<keyring::Entry> {
+        keyring::Entry::new(&format!("{LEGACY_SERVICE}.{kind}"), &account.to_lowercase())
+    }
+
     fn get(kind: &str, account: &str) -> keyring::Result<Option<String>> {
         match entry(kind, account)?.get_password() {
             Ok(s) => Ok(Some(s)),
-            Err(keyring::Error::NoEntry) => Ok(None),
+            Err(keyring::Error::NoEntry) => match legacy_entry(kind, account)?.get_password() {
+                Ok(old) => {
+                    let _ = set(kind, account, Some(&old));
+                    if let Ok(e) = legacy_entry(kind, account) {
+                        let _ = e.delete_credential();
+                    }
+                    Ok(Some(old))
+                }
+                Err(keyring::Error::NoEntry) => Ok(None),
+                Err(e) => Err(e),
+            },
             Err(e) => Err(e),
         }
     }
@@ -391,7 +408,50 @@ mod secrets {
 
     pub fn delete(account: &str) -> keyring::Result<()> {
         set("refresh-token", account, None)?;
-        set("guard-data", account, None)
+        set("guard-data", account, None)?;
+        for kind in ["refresh-token", "guard-data"] {
+            if let Ok(e) = legacy_entry(kind, account) {
+                let _ = e.delete_credential();
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Move the old SteamInRust folders to the RuSteamTools names: on Windows
+/// `%APPDATA%\SteamInRust` (data + `SteamInRust\config`) and
+/// `%LOCALAPPDATA%\SteamInRust` (cache + logs). Does nothing once the new
+/// folders exist. Call it once, at start-up, before anything reads them.
+pub fn migrate_legacy_dirs() {
+    #[cfg(windows)]
+    {
+        for var in ["APPDATA", "LOCALAPPDATA"] {
+            if let Some(base) = std::env::var_os(var).map(PathBuf::from) {
+                migrate_root(&base);
+            }
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        // Nothing to migrate outside Windows for now.
+    }
+}
+
+#[cfg(windows)]
+fn migrate_root(base: &std::path::Path) {
+    let old = base.join("SteamInRust");
+    let new = base.join("RuSteamTools");
+    if !old.is_dir() || new.exists() {
+        return;
+    }
+    if std::fs::rename(&old, &new).is_err() {
+        return;
+    }
+    // Inside the root the config/cache folder also carried the old name.
+    let old_inner = new.join("SteamInRust");
+    let new_inner = new.join("RuSteamTools");
+    if old_inner.is_dir() && !new_inner.exists() {
+        let _ = std::fs::rename(&old_inner, &new_inner);
     }
 }
 
@@ -480,7 +540,7 @@ mod tests {
         assert_eq!(std::fs::metadata(&off).unwrap().permissions().mode() & 0o777, 0o600);
 
         let fb = resolve_config_dir(None);
-        assert_eq!(fb, PathBuf::from(format!("/tmp/steaminrust-{}", current_uid())));
+        assert_eq!(fb, PathBuf::from(format!("/tmp/rusteamtools-{}", current_uid())));
         assert_eq!(std::fs::metadata(&fb).unwrap().permissions().mode() & 0o777, 0o700);
 
         let _ = std::fs::remove_dir_all(&dir);

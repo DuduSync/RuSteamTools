@@ -94,7 +94,7 @@ pub struct Prefs {
     pub bigpicture_saver_pictures: Vec<std::path::PathBuf>,
     /// Which version of the logo the taskbar button and tray icon show.
     pub tray_icon: ui::brand::Logo,
-    /// macOS: SteamInRust has a Dock icon (off: the menu bar only).
+    /// macOS: RuSteamTools has a Dock icon (off: the menu bar only).
     pub show_in_dock: bool,
     /// The one-time "try the new look" question has been answered (or
     /// wasn't needed: a new install starts on the new look).
@@ -588,7 +588,7 @@ impl SteamApp {
         if !demo {
             if let Some(crash) = crate::diagnostics::take_last_crash() {
                 app.toasts.push(Toast {
-                    title: i18n::t!("SteamInRust closed unexpectedly").into(),
+                    title: i18n::t!("RuSteamTools closed unexpectedly").into(),
                     body: i18n::t!("Send a bug report with the scrubbed crash log?").into(),
                     until: 60.0,
                     avatar: None,
@@ -681,7 +681,7 @@ impl SteamApp {
                 // Longer than other pop-ups: there's something to do about it.
                 Event::SignInNotCancelled { account } => self.toasts.push(Toast {
                     title: i18n::t!("{account} is removed, but its sign-in is still active at Steam", account = account).into(),
-                    body: i18n::t!("SteamInRust couldn't cancel it. To cancel it yourself, remove this PC under Authorized devices on Steam's website.").into(),
+                    body: i18n::t!("RuSteamTools couldn't cancel it. To cancel it yourself, remove this PC under Authorized devices on Steam's website.").into(),
                     until: now + 20.0,
                     avatar: None,
                     report_error: None,
@@ -1188,7 +1188,7 @@ impl SteamApp {
         let Some(since) = self.exit_after_game else { return };
         let playing = self.state.playing.is_some();
         if playing && since.elapsed().as_secs() >= 30 {
-            tracing::warn!("the game didn't close, so SteamInRust stays open");
+            tracing::warn!("the game didn't close, so RuSteamTools stays open");
             self.exit_after_game = None;
         } else if playing || !self.state.cloud_syncing.is_empty() {
             ctx.request_repaint_after(std::time::Duration::from_millis(250));
@@ -1222,7 +1222,7 @@ impl SteamApp {
             ui.set_width(if ui::widgets::client_menus(&t) { t.px(560.0) } else { 420.0 });
             crate::client_look::title(ui, &t, ui::widgets::text_bold(i18n::tr("A download is in progress"), 18.0, t.text));
             ui.add_space(6.0);
-            let body = i18n::trf("{game} is still downloading. If you exit, it continues the next time you open SteamInRust.", &[("game", name.clone())]);
+            let body = i18n::trf("{game} is still downloading. If you exit, it continues the next time you open RuSteamTools.", &[("game", name.clone())]);
             ui.add(egui::Label::new(ui::widgets::text(body, 13.5, t.text_dim)).wrap());
             ui.add_space(14.0);
             crate::client_look::button_row(ui, &t, |ui| {

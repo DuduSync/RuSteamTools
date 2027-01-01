@@ -226,7 +226,7 @@ impl Plugins {
     pub fn new(rt: tokio::runtime::Handle, egui: egui::Context) -> Self {
         let base = client::store::config_dir();
         let http = reqwest::Client::builder()
-            .user_agent(concat!("SteamInRust/", env!("CARGO_PKG_VERSION"), " (plugin)"))
+            .user_agent(concat!("RuSteamTools/", env!("CARGO_PKG_VERSION"), " (plugin)"))
             .timeout(std::time::Duration::from_secs(plugins::MAX_TIMEOUT))
             .redirect(reqwest::redirect::Policy::none())
             // Through a proxy the names would be looked up there, unchecked.
@@ -708,7 +708,7 @@ impl Extension for Plugins {
         Manifest {
             id: "plugins",
             name: "Plugin host",
-            author: "SteamInRust",
+            author: "RuSteamTools",
             description: "Runs sandboxed user plugins from your plugins folder",
             core: true,
             ..Manifest::DEFAULT
@@ -1555,7 +1555,7 @@ fn render(ui: &mut Ui, t: &Theme, ctx: &mut Ctx, widgets: &[Widget], r: &mut Ren
 #[cfg(test)]
 mod tests {
     /// The Wishlist Sales example against Steam's real store (needs the
-    /// internet): `cargo test -p steam-rs wishlist_sales_live -- --ignored`.
+    /// internet): `cargo test -p rusteamtools wishlist_sales_live -- --ignored`.
     #[test]
     #[ignore]
     fn wishlist_sales_live() {

@@ -101,7 +101,7 @@ fn menus(app: &mut SteamApp, ui: &mut Ui, t: &Theme, actions: &mut Vec<Action>, 
     w::logo(&mut l, t, mark.width());
     x = mark.right() + t.px(5.0);
     let page = |p: &str, arg: Option<&str>| Action::Navigate { page: p.into(), arg: arg.map(String::from) };
-    for (id, label) in [("app", "SteamInRust"), ("view", t!("View|menu")), ("friends", t!("Friends")), ("games", t!("Games")), ("help", t!("Help|menu"))] {
+    for (id, label) in [("app", "RuSteamTools"), ("view", t!("View|menu")), ("friends", t!("Friends")), ("games", t!("Games")), ("help", t!("Help|menu"))] {
         let r = text_link(ui, id, pos2(x, y), label, fid.clone(), pad, |h| w::mix(dim, bright, h));
         x = r.rect.right() + t.px(15.0);
         if x > row.right() {
@@ -116,7 +116,7 @@ fn menus(app: &mut SteamApp, ui: &mut Ui, t: &Theme, actions: &mut Vec<Action>, 
                 if item(ui, t, if offline { t!("Go online") } else { t!("Go offline") }) {
                     app.client.send(if offline { Command::GoOnline } else { Command::GoOffline });
                 }
-                if item(ui, t, t!("Check for SteamInRust updates…")) {
+                if item(ui, t, t!("Check for RuSteamTools updates…")) {
                     crate::updater::check(ui.ctx().clone(), true);
                 }
                 if item(ui, t, t!("Plugins")) {

@@ -30,7 +30,7 @@ const SETTINGS: &[Hit] = {
         #[cfg(windows)]
         (Interface, "Close Steam after the game"),
         (Interface, "Ask which account to use"),
-        (Interface, "Start SteamInRust in Big Picture"),
+        (Interface, "Start RuSteamTools in Big Picture"),
         (Interface, "Open steam:// links"),
         (Appearance, "Theme"),
         (Appearance, "Colors"),

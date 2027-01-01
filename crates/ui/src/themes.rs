@@ -77,7 +77,7 @@ fn builtin_assets(id: &str) -> Assets {
     Assets(Some(Arc::new(map)))
 }
 
-/// The default theme ("SteamInRust").
+/// The default theme ("RuSteamTools").
 pub fn default_theme() -> Theme {
     static DEFAULT: OnceLock<Theme> = OnceLock::new();
     DEFAULT.get_or_init(|| builtin(DEFAULT_ID).expect("the default theme is built in and valid")).clone()
@@ -328,7 +328,7 @@ impl LegacyTheme {
     /// The theme package that matches, keeping the user's changes.
     pub fn to_choice(&self) -> ThemeChoice {
         let id = match self.name.as_str() {
-            "SteamInRust" | "Midnight" | "Aurora" | "Classic" | "OLED" | "Daylight" => DEFAULT_ID,
+            "RuSteamTools" | "Midnight" | "Aurora" | "Classic" | "OLED" | "Daylight" => DEFAULT_ID,
             _ => DEFAULT_ID,
         };
         let mut t = resolve(&ThemeChoice { id: id.into(), ..Default::default() });

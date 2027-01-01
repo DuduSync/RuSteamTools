@@ -3,7 +3,7 @@
 //! The app's old overlay was a separate always-on-top window. Exclusive
 //! fullscreen games minimize when another window takes focus, so Shift+Tab
 //! hid the game. Steam draws its overlay inside the game instead, and so do
-//! we, for games SteamInRust starts with this DLL:
+//! we, for games RuSteamTools starts with this DLL:
 //!
 //! - `d3d11`: hooks the game's `Present` and draws the overlay on top of
 //!   each frame (D3D11 games; others keep the app's window overlay).
@@ -182,7 +182,7 @@ fn watch_crashes() {
     });
 }
 
-/// Start the overlay for a game SteamInRust started (once per process).
+/// Start the overlay for a game RuSteamTools started (once per process).
 pub fn start() {
     #[cfg(windows)]
     {
@@ -195,7 +195,7 @@ pub fn start() {
                 return;
             }
             let Some((pipe, token)) = crate::ipc::target() else {
-                crate::log!("overlay: no SteamInRust pipe in this process, not starting");
+                crate::log!("overlay: no RuSteamTools pipe in this process, not starting");
                 return;
             };
             // The shortcut and F12 are read from the keyboard state, so they

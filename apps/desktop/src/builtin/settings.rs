@@ -104,7 +104,7 @@ pub struct AppFlags {
     pub tray_icon: ui::brand::Logo,
     /// macOS: a Dock icon (off: the menu bar only).
     pub show_in_dock: bool,
-    /// Open Big Picture fullscreen when SteamInRust starts.
+    /// Open Big Picture fullscreen when RuSteamTools starts.
     pub start_big_picture: bool,
     /// How fast pages scroll with the mouse wheel or trackpad (1.0 = normal).
     pub scroll_speed: f32,
@@ -161,7 +161,7 @@ impl Settings {
 
 impl Extension for Settings {
     fn manifest(&self) -> Manifest {
-        Manifest { id: "settings", name: "Settings", author: "SteamInRust", description: "Appearance, plugins, account", core: true, ..Manifest::DEFAULT }
+        Manifest { id: "settings", name: "Settings", author: "RuSteamTools", description: "Appearance, plugins, account", core: true, ..Manifest::DEFAULT }
     }
 
     fn pages(&self) -> Vec<PageSpec> {
@@ -839,7 +839,7 @@ impl Settings {
                     }
                 }
                 if ui.link(w::body_m(t, t!("How to make a theme"), t.accent)).clicked() {
-                    web("https://github.com/madonchik123/SteamInRust/blob/main/docs/themes.md");
+                    web("https://github.com/DuduSync/RuSteamTools/blob/main/docs/themes.md");
                 }
             });
         });
@@ -889,7 +889,7 @@ impl Settings {
         if cfg!(windows) {
             group(ui, t, t!("Window"), |ui| {
                 let mut on = crate::chrome::windows_frame_saved();
-                if switch_row(ui, t, t!("Use the Windows title bar"), t!("If the window looks shifted, with a black stripe at the top and left, or clicks land in the wrong place, turn this on. Takes effect the next time SteamInRust starts."), &mut on) {
+                if switch_row(ui, t, t!("Use the Windows title bar"), t!("If the window looks shifted, with a black stripe at the top and left, or clicks land in the wrong place, turn this on. Takes effect the next time RuSteamTools starts."), &mut on) {
                     crate::chrome::save_windows_frame(on);
                 }
             });
@@ -898,7 +898,7 @@ impl Settings {
             tray_icon_picker(ui, t, &self.flags);
             if cfg!(target_os = "macos") {
                 let mut dock = self.flags.lock().unwrap().show_in_dock;
-                if switch_row(ui, t, t!("Show in the Dock"), t!("Turn off to keep SteamInRust in the menu bar only."), &mut dock) {
+                if switch_row(ui, t, t!("Show in the Dock"), t!("Turn off to keep RuSteamTools in the menu bar only."), &mut dock) {
                     self.flags.lock().unwrap().show_in_dock = dock;
                 }
             }
@@ -908,17 +908,17 @@ impl Settings {
 
 impl Settings {
     /// How each part of the app is laid out: like the official client or
-    /// SteamInRust's own way, all at once or one by one; and the way back to
+    /// RuSteamTools's own way, all at once or one by one; and the way back to
     /// the look before this theme.
     fn arrangement(&self, ui: &mut Ui, t: &Theme, theme: &mut Theme) {
         use ui::theme::{Area, Areas, Arrangement};
         let previous = self.flags.lock().unwrap().previous_skin.clone().filter(|p| p.id != t.id);
         group(ui, t, t!("Layout"), |ui| {
-            ui.add(egui::Label::new(w::body_m(t, t!("Lay the whole app out like Steam, or keep SteamInRust's own layout for some parts. Colors stay the theme's."), t.text_dim)).wrap());
+            ui.add(egui::Label::new(w::body_m(t, t!("Lay the whole app out like Steam, or keep RuSteamTools's own layout for some parts. Colors stay the theme's."), t.text_dim)).wrap());
             ui.add_space(t.spacing.sm);
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing = vec2(t.spacing.sm, t.spacing.sm);
-                for (label, a) in [(t!("Everything like Steam"), Arrangement::Client), (t!("Everything SteamInRust"), Arrangement::App)] {
+                for (label, a) in [(t!("Everything like Steam"), Arrangement::Client), (t!("Everything RuSteamTools"), Arrangement::App)] {
                     let all = Areas::all(a);
                     let kind = if t.layout.areas == all { w::Kind::Primary } else { w::Kind::Secondary };
                     if w::button(ui, t, None, label, kind, w::Size::Md).clicked() {
@@ -934,7 +934,7 @@ impl Settings {
             ui.add_space(t.spacing.sm);
             for (area, name, tip) in [
                 (Area::Header, t!("Header"), t!("Menus, sections, notifications and account at the top.")),
-                (Area::Footer, t!("Bottom bar"), t!("Add a Game, downloads and Friends & Chat. SteamInRust's own layout has it in some themes only.")),
+                (Area::Footer, t!("Bottom bar"), t!("Add a Game, downloads and Friends & Chat. RuSteamTools's own layout has it in some themes only.")),
                 (Area::Library, t!("Library"), t!("The game list and the library's home.")),
                 (Area::Downloads, t!("Downloads"), ""),
                 (Area::Store, t!("Store"), t!("The bar at the top and the front page.")),
@@ -943,7 +943,7 @@ impl Settings {
             ] {
                 let mut a = theme.layout.areas.get(area);
                 row(ui, t, name, tip, |ui| {
-                    if w::segmented(ui, t, &mut a, &[(Arrangement::Client, t!("Like Steam")), (Arrangement::App, "SteamInRust")]) {
+                    if w::segmented(ui, t, &mut a, &[(Arrangement::Client, t!("Like Steam")), (Arrangement::App, "RuSteamTools")]) {
                         theme.layout.areas.set(area, a);
                     }
                 }, |_| {});
@@ -1004,7 +1004,7 @@ fn theme_card(ui: &mut Ui, t: &Theme, preset: &Theme, selected: bool) -> egui::R
 /// color, like the theme cards.
 fn tray_icon_picker(ui: &mut Ui, t: &Theme, flags: &SharedFlags) {
     use ui::brand::Logo;
-    ui.label(w::body_m(t, if cfg!(target_os = "macos") { t!("The logo SteamInRust shows in the Dock and the menu bar.") } else { t!("The logo SteamInRust shows on the taskbar and in the system tray.") }, t.text_dim));
+    ui.label(w::body_m(t, if cfg!(target_os = "macos") { t!("The logo RuSteamTools shows in the Dock and the menu bar.") } else { t!("The logo RuSteamTools shows on the taskbar and in the system tray.") }, t.text_dim));
     ui.add_space(t.spacing.sm);
     let mut current = flags.lock().unwrap().tray_icon;
     ui.horizontal_wrapped(|ui| {
@@ -1260,7 +1260,7 @@ fn accessibility(ui: &mut Ui, t: &Theme, ctx: &mut Ctx, flags: &SharedFlags) {
 
 fn language(ui: &mut Ui, t: &Theme, ctx: &mut Ctx) {
     group(ui, t, t!("Language"), |ui| {
-        row(ui, t, t!("Interface language"), t!("The language of SteamInRust's own text. Store pages follow it too."), |ui| {
+        row(ui, t, t!("Interface language"), t!("The language of RuSteamTools's own text. Store pages follow it too."), |ui| {
             let mut lang = i18n::language();
             let options: Vec<(i18n::Lang, String)> = i18n::Lang::ALL.iter().map(|l| (*l, l.native_name().to_string())).collect();
             let width = ui.available_width().min(260.0);
@@ -1274,17 +1274,17 @@ fn language(ui: &mut Ui, t: &Theme, ctx: &mut Ctx) {
 fn interface(ui: &mut Ui, t: &Theme, ctx: &mut Ctx, flags: &SharedFlags, handler: &mut Option<bool>) {
     let mut f = flags.lock().unwrap().clone();
     group(ui, t, t!("Interface"), |ui| {
-        switch_row(ui, t, t!("Close to tray"), t!("Keep SteamInRust running in the system tray when you close the window."), &mut f.close_to_tray);
+        switch_row(ui, t, t!("Close to tray"), t!("Keep RuSteamTools running in the system tray when you close the window."), &mut f.close_to_tray);
         if cfg!(windows) {
-            switch_row(ui, t, t!("Close Steam after the game"), t!("Games with anti-cheat run through the official Steam client. If SteamInRust started it for the game, it closes again a few seconds after the game does."), &mut f.close_steam);
+            switch_row(ui, t, t!("Close Steam after the game"), t!("Games with anti-cheat run through the official Steam client. If RuSteamTools started it for the game, it closes again a few seconds after the game does."), &mut f.close_steam);
         }
         switch_row(ui, t, t!("Ask which account to use"), t!("Show the account picker at startup instead of signing in automatically."), &mut f.ask_account);
-        switch_row(ui, t, t!("Start SteamInRust in Big Picture"), t!("Open Big Picture fullscreen when SteamInRust starts."), &mut f.start_big_picture);
+        switch_row(ui, t, t!("Start RuSteamTools in Big Picture"), t!("Open Big Picture fullscreen when RuSteamTools starts."), &mut f.start_big_picture);
         let mut on = *handler.get_or_insert_with(crate::links::is_default_handler);
         if switch_row(ui, t, t!("Open steam:// links"), t!("Store buttons, desktop shortcuts and links like steam://rungameid/570 will open here. Turning it off gives them back to the official Steam client."), &mut on) {
             let r = if on { crate::links::register() } else { crate::links::unregister() };
             match r {
-                Ok(()) => ctx.toast(if on { t!("steam:// links now open in SteamInRust") } else { t!("steam:// links handed back") }),
+                Ok(()) => ctx.toast(if on { t!("steam:// links now open in RuSteamTools") } else { t!("steam:// links handed back") }),
                 Err(e) => ctx.toast(e),
             }
             *handler = None;
@@ -1292,7 +1292,7 @@ fn interface(ui: &mut Ui, t: &Theme, ctx: &mut Ctx, flags: &SharedFlags, handler
         // macOS: what the system has to allow (Shift+Tab in games).
         #[cfg(target_os = "macos")]
         {
-            let state = if crate::mac_permissions::missing() { t!("Some features need your permission.") } else { t!("Everything SteamInRust needs is allowed.") };
+            let state = if crate::mac_permissions::missing() { t!("Some features need your permission.") } else { t!("Everything RuSteamTools needs is allowed.") };
             if text_row(ui, t, t!("macOS permissions"), "", state, t.text_dim, Some(t!("Review…"))) {
                 crate::mac_permissions::open();
             }
@@ -1306,7 +1306,7 @@ fn overlay(ui: &mut Ui, t: &Theme, ctx: &mut Ctx, flags: &SharedFlags) {
     group(ui, t, t!("In-game overlay"), |ui| {
         ui.add(egui::Label::new(w::body_m(
             t,
-            t!("While a game you started from SteamInRust is running, press the shortcut to open the overlay: friends, chat, achievements, guides, notes and more. In most Windows games (Direct3D 11) it's drawn inside the game, so it works in exclusive fullscreen too. Other games get it as a window over the game."),
+            t!("While a game you started from RuSteamTools is running, press the shortcut to open the overlay: friends, chat, achievements, guides, notes and more. In most Windows games (Direct3D 11) it's drawn inside the game, so it works in exclusive fullscreen too. Other games get it as a window over the game."),
             t.text_dim,
         )).wrap());
         ui.add_space(t.spacing.md);
@@ -1618,7 +1618,7 @@ fn controller_section(ui: &mut Ui, t: &Theme, fw_state: &crate::controller_fw::S
         } else {
             ui.label(w::body_m(
                 t,
-                i18n::tr_dyn("Valve's standalone hardwareupdater.exe was not found. Install it under Steam's bin/hardwareupdater folder or SteamInRust's config/hardwareupdater folder to check and flash controller firmware."),
+                i18n::tr_dyn("Valve's standalone hardwareupdater.exe was not found. Install it under Steam's bin/hardwareupdater folder or RuSteamTools's config/hardwareupdater folder to check and flash controller firmware."),
                 t.text_dim,
             ));
         }
@@ -1724,7 +1724,7 @@ fn about(ui: &mut Ui, t: &Theme) {
         ui.horizontal(|ui| {
             w::app_icon(ui, t.dense(40.0));
             ui.vertical(|ui| {
-                ui.label(w::heading_s(t, format!("SteamInRust {}", env!("CARGO_PKG_VERSION")), t.text));
+                ui.label(w::heading_s(t, format!("RuSteamTools {}", env!("CARGO_PKG_VERSION")), t.text));
                 ui.label(w::body_m(t, t!("A native Steam client written in Rust."), t.text_dim));
             });
         });

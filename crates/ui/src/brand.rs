@@ -1,4 +1,4 @@
-//! The SteamInRust logo (a piston between two hex nuts on an octagon), from
+//! The RuSteamTools logo (a piston between two hex nuts on an octagon), from
 //! the SVGs in `crates/ui/assets/logos`. Where each version is used:
 //!
 //! - [`Logo::Purple`]: the app icon (window, taskbar, installer, About);

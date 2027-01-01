@@ -149,7 +149,7 @@ pub fn dir() -> PathBuf {
     if let Some(d) = std::env::var_os("STEAMINRUST_IMAGE_CACHE") {
         return PathBuf::from(d);
     }
-    directories::ProjectDirs::from("dev", "SteamInRust", "SteamInRust").map(|d| d.cache_dir().join("images")).unwrap_or_else(|| PathBuf::from("cache/images"))
+    directories::ProjectDirs::from("dev", "RuSteamTools", "RuSteamTools").map(|d| d.cache_dir().join("images")).unwrap_or_else(|| PathBuf::from("cache/images"))
 }
 
 /// Total size of the saved pictures.
@@ -544,7 +544,7 @@ fn image_http_client(proxy: Option<reqwest::Proxy>) -> reqwest::Client {
         attempt.follow()
     });
     let builder = reqwest::Client::builder()
-        .user_agent(concat!("SteamInRust/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("RuSteamTools/", env!("CARGO_PKG_VERSION")))
         .timeout(Duration::from_secs(30))
         // Now and then a picture stalls; give up on it sooner and try
         // again rather than hold a download slot for half a minute.

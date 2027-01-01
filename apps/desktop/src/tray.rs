@@ -75,7 +75,7 @@ impl Tray {
     pub fn new(ctx: &egui::Context, logo: ui::brand::Logo) -> Self {
         let (tx, rx) = mpsc::channel();
         let icon = TrayIconBuilder::new()
-            .with_tooltip("SteamInRust")
+            .with_tooltip("RuSteamTools")
             .with_icon(tray_picture(logo).expect("valid icon"))
             .build()
             .map_err(|e| tracing::warn!("tray icon unavailable: {e}"))
@@ -152,7 +152,7 @@ pub fn show(app: &mut SteamApp, ctx: &egui::Context) {
     };
     let builder = ViewportBuilder::default()
         .with_transparent(false)
-        .with_title("SteamInRust")
+        .with_title("RuSteamTools")
         .with_decorations(false)
         .with_always_on_top()
         .with_taskbar(false)
@@ -243,7 +243,7 @@ fn contents(d: &MenuData, ui: &mut Ui, t: &Theme) -> Option<TrayCmd> {
             });
         } else {
             w::logo(ui, t, 26.0);
-            ui.label(egui::RichText::new("SteamInRust").font(t.font_of(item)).color(t.text).strong());
+            ui.label(egui::RichText::new("RuSteamTools").font(t.font_of(item)).color(t.text).strong());
         }
     });
     if d.signed_in {
@@ -310,7 +310,7 @@ fn contents(d: &MenuData, ui: &mut Ui, t: &Theme) -> Option<TrayCmd> {
         }
     }
     separator(ui, t);
-    if w::menu_item_tinted(ui, t, icons::POWER, t!("Exit SteamInRust"), Some(t.danger)).clicked() {
+    if w::menu_item_tinted(ui, t, icons::POWER, t!("Exit RuSteamTools"), Some(t.danger)).clicked() {
         picked = Some(TrayCmd::Exit);
     }
     picked

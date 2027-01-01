@@ -1,6 +1,6 @@
 //! `steam://` links, single-instance forwarding, and desktop shortcuts.
 //!
-//! - SteamInRust can register itself as the handler for `steam://` links
+//! - RuSteamTools can register itself as the handler for `steam://` links
 //!   (Settings → Interface). The previous handler is saved so it can be
 //!   restored with one click.
 //! - Only one copy runs: a second launch (e.g. from a link or shortcut)
@@ -381,7 +381,7 @@ pub fn is_default_handler() -> bool {
     current_handler().is_some_and(|h| h.to_lowercase().contains(&exe().to_lowercase()))
 }
 
-/// Make SteamInRust open `steam://` links (saves the old handler first).
+/// Make RuSteamTools open `steam://` links (saves the old handler first).
 #[cfg(windows)]
 pub fn register() -> Result<(), String> {
     if let Some(old) = current_handler().filter(|h| !h.to_lowercase().contains(&exe().to_lowercase())) {
@@ -439,7 +439,7 @@ mod mac {
     use std::ffi::{CStr, c_char, c_void};
 
     /// Our bundle id (see xtask's Info.plist).
-    const BUNDLE_ID: &str = "io.github.madonchik123.steaminrust";
+    const BUNDLE_ID: &str = "io.github.dudusync.rusteamtools";
     /// The official client's, to give links back to.
     const STEAM_ID: &str = "com.valvesoftware.steam";
     const GURL: u32 = u32::from_be_bytes(*b"GURL");
@@ -447,7 +447,7 @@ mod mac {
 
     define_class!(
         #[unsafe(super(NSObject))]
-        #[name = "SteamInRustURLHandler"]
+        #[name = "RuSteamToolsURLHandler"]
         struct UrlHandler;
 
         impl UrlHandler {
@@ -542,12 +542,12 @@ mod mac {
         current().is_some_and(|h| h.eq_ignore_ascii_case(BUNDLE_ID))
     }
 
-    /// Make SteamInRust open `steam://` links. macOS only allows an app
+    /// Make RuSteamTools open `steam://` links. macOS only allows an app
     /// from its bundle (the copy in Applications), not a bare build.
     pub fn register() -> Result<(), String> {
         let in_bundle = std::env::current_exe().is_ok_and(|p| p.components().any(|c| c.as_os_str().to_string_lossy().ends_with(".app")));
         if !in_bundle {
-            return Err(i18n::tr_dyn("Open SteamInRust from its app (SteamInRust.app) to handle steam:// links."));
+            return Err(i18n::tr_dyn("Open RuSteamTools from its app (RuSteamTools.app) to handle steam:// links."));
         }
         if let Some(old) = current().filter(|h| !h.eq_ignore_ascii_case(BUNDLE_ID)) {
             let _ = std::fs::create_dir_all(client::store::config_dir());
@@ -584,7 +584,7 @@ fn safe_name(name: &str) -> String {
 }
 
 /// macOS: a small app on the desktop, like Steam makes, that opens
-/// `steam://rungameid/<id>` with SteamInRust (the running copy gets it).
+/// `steam://rungameid/<id>` with RuSteamTools (the running copy gets it).
 #[cfg(target_os = "macos")]
 pub fn desktop_shortcut(app_id: u32, name: &str, icon: Option<PathBuf>) -> Result<PathBuf, String> {
     use std::os::unix::fs::PermissionsExt;
@@ -601,7 +601,7 @@ pub fn desktop_shortcut(app_id: u32, name: &str, icon: Option<PathBuf>) -> Resul
     let has_icon = icon.is_some_and(|i| std::fs::copy(i, contents.join("Resources").join("icon.icns")).is_ok());
     let xml = |s: &str| s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
     let plist = format!(
-        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n\t<key>CFBundleName</key>\n\t<string>{}</string>\n\t<key>CFBundleExecutable</key>\n\t<string>launcher</string>\n\t<key>CFBundleIdentifier</key>\n\t<string>io.github.madonchik123.steaminrust.game{app_id}</string>\n\t<key>CFBundlePackageType</key>\n\t<string>APPL</string>\n{}</dict>\n</plist>\n",
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n\t<key>CFBundleName</key>\n\t<string>{}</string>\n\t<key>CFBundleExecutable</key>\n\t<string>launcher</string>\n\t<key>CFBundleIdentifier</key>\n\t<string>io.github.dudusync.rusteamtools.game{app_id}</string>\n\t<key>CFBundlePackageType</key>\n\t<string>APPL</string>\n{}</dict>\n</plist>\n",
         xml(name),
         if has_icon { "\t<key>CFBundleIconFile</key>\n\t<string>icon</string>\n" } else { "" }
     );

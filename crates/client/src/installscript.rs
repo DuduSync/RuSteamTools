@@ -316,7 +316,7 @@ pub fn run(steps: &[Step], progress: &(dyn Fn(usize, &str) + Sync)) -> Result<()
     if errors.is_empty() { Ok(()) } else { Err(errors.join("; ")) }
 }
 
-/// The elevated copy: `steam-rs --install-script-steps <file>`. Runs the
+/// The elevated copy: `rusteamtools --install-script-steps <file>`. Runs the
 /// steps in the file, writing progress next to it. Returns the exit code.
 pub fn helper_main(file: &Path) -> i32 {
     let Ok(text) = std::fs::read_to_string(file) else { return 2 };
@@ -359,7 +359,10 @@ fn run_step(s: &Step) -> Result<(), String> {
 
 fn run_process(exe: &str, args: &str) -> Result<i32, String> {
     let path = Path::new(exe);
-    if !path.exists() {
+    // A bare name ("msiexec", "cmd") is looked up by Windows itself (System32
+    // and PATH); only a path with a directory has to exist beforehand.
+    let has_dir = exe.contains(['\\', '/']);
+    if has_dir && !path.exists() {
         return Err(format!("{exe} not found"));
     }
     let lower = exe.to_ascii_lowercase();
@@ -385,7 +388,7 @@ fn run_process(exe: &str, args: &str) -> Result<i32, String> {
     if !args.is_empty() {
         cmd.args(args.split_whitespace());
     }
-    if let Some(dir) = path.parent() {
+    if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
         cmd.current_dir(dir);
     }
     let status = cmd.status().map_err(|e| e.to_string())?;
@@ -399,7 +402,7 @@ fn elevated(steps: &[Step], progress: &dyn Fn(usize, &str)) -> Result<Vec<(Strin
     use windows_sys::Win32::Foundation::{CloseHandle, WAIT_TIMEOUT};
     use windows_sys::Win32::System::Threading::{GetExitCodeProcess, WaitForSingleObject};
     use windows_sys::Win32::UI::Shell::{SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW, ShellExecuteExW};
-    let dir = std::env::temp_dir().join(format!("SteamInRust-setup-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("RuSteamTools-setup-{}", std::process::id()));
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let file = dir.join("steps.json");
     std::fs::write(&file, serde_json::to_string(steps).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
@@ -650,7 +653,7 @@ mod tests {
         let apps = lib.join("steamapps");
         let game = apps.join("common").join("Game");
         std::fs::create_dir_all(&game).unwrap();
-        let key = format!(r"HKEY_CURRENT_USER\Software\SteamInRustTest{}", std::process::id());
+        let key = format!(r"HKEY_CURRENT_USER\Software\RuSteamToolsTest{}", std::process::id());
         // In the file every backslash is written twice, like Steam's.
         let k = key.replace('\\', r"\\");
         let script = format!(

@@ -1,7 +1,7 @@
 //! Starting installed games, in one of three ways:
 //!
-//! - **Our steamclient** ([`LaunchMode::SteamInRust`]): games without
-//!   anti-cheat get SteamInRust's own `steamclient` DLL (crates/steamclient)
+//! - **Our steamclient** ([`LaunchMode::RuSteamTools`]): games without
+//!   anti-cheat get RuSteamTools's own `steamclient` DLL (crates/steamclient)
 //!   through the registry value Steam itself uses, so their Steam API calls
 //!   (user, achievements, cloud files…) are answered by this app.
 //! - **Official Steam** ([`LaunchMode::OfficialSteam`]): games with
@@ -23,8 +23,8 @@ use std::time::{Duration, Instant};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LaunchMode {
-    /// Steam features come from SteamInRust's own steamclient.
-    SteamInRust,
+    /// Steam features come from RuSteamTools's own steamclient.
+    RuSteamTools,
     /// Runs through the official Steam client because of its anti-cheat
     /// (named in `anti_cheat`).
     OfficialSteam { anti_cheat: String },
@@ -66,7 +66,7 @@ pub fn mode(app: &OwnedApp, install_dir: &Path, launch_index: Option<usize>) -> 
     if steamclient_dll(is64).is_none() {
         return LaunchMode::NoSteam { reason: missing_steamclient(is64).into() };
     }
-    LaunchMode::SteamInRust
+    LaunchMode::RuSteamTools
 }
 
 /// How the Windows version (`os`) of a game installed on a Mac starts.
@@ -97,12 +97,12 @@ fn compat_mode(app: &OwnedApp, install_dir: &Path, launch_index: Option<usize>, 
 
 #[cfg(windows)]
 fn missing_steamclient(is64: bool) -> &'static str {
-    if is64 { "steamclient.dll not found next to SteamInRust" } else { "steamclient32.dll (for 32-bit games) not found next to SteamInRust" }
+    if is64 { "steamclient.dll not found next to RuSteamTools" } else { "steamclient32.dll (for 32-bit games) not found next to RuSteamTools" }
 }
 
 #[cfg(not(windows))]
 fn missing_steamclient(_: bool) -> &'static str {
-    "libsteamclient.dylib not found next to SteamInRust"
+    "libsteamclient.dylib not found next to RuSteamTools"
 }
 
 /// Is the program 64-bit? `None` if it isn't there (or isn't a program).
@@ -323,7 +323,7 @@ pub const STEAM_DRM_ON_MAC: &str = "Protected by Steam's DRM, which only the off
 /// `.bind` section: the wrapper, which checks with the official Steam
 /// client before the game itself starts and stops with "Application load
 /// error 3:0000065432" when it can't. Only Valve's client can answer it;
-/// SteamInRust leaves the protection alone and hands these games to Steam.
+/// RuSteamTools leaves the protection alone and hands these games to Steam.
 pub fn has_steam_drm(path: &Path) -> bool {
     pe_section_names(path).is_some_and(|names| names.iter().any(|n| n.eq_ignore_ascii_case(".bind")))
 }
@@ -523,7 +523,7 @@ pub fn spawn_with_steamclient(app: &OwnedApp, install_dir: &Path, args: &LaunchA
     // Always capture steamclient DLL diagnostics unless the user overrode the path.
     // Rotate at 5 MiB so long sessions never grow the file unboundedly.
     if std::env::var_os("STEAMINRUST_STEAMCLIENT_LOG").is_none() {
-        if let Some(dirs) = directories::ProjectDirs::from("", "", "SteamInRust") {
+        if let Some(dirs) = directories::ProjectDirs::from("", "", "RuSteamTools") {
             let log_dir = dirs.data_local_dir();
             let _ = std::fs::create_dir_all(log_dir);
             let log_path = log_dir.join("steamclient.log");
@@ -597,7 +597,7 @@ pub fn spawn_compat(app: &OwnedApp, install_dir: &Path, args: &LaunchArgs, how: 
     match (&how.ipc_env, dll) {
         (Some(ipc), Some(dll)) => {
             compat::install_dll(&prefix, &dll)?;
-            tracing::info!("launching {} through {} with SteamInRust's steamclient ({})", app.name, runner.name, exe.display());
+            tracing::info!("launching {} through {} with RuSteamTools's steamclient ({})", app.name, runner.name, exe.display());
             cmd.arg("rundll32.exe")
                 .arg(format!("{},{}", compat::DLL_IN_PREFIX, compat::LAUNCH_ENTRY))
                 .env("STEAMINRUST_LAUNCH_EXE", windows_path(&exe))
@@ -761,7 +761,7 @@ pub fn wait_game(app_id: AppId, mut child: Child, _dir: &Path) -> AppId {
 const ACTIVE: &str = "Software\\Valve\\Steam\\ActiveProcess";
 /// Tests write to a key of their own, never to Steam's.
 #[cfg(test)]
-const ACTIVE: &str = "Software\\SteamInRustSwapTest\\ActiveProcess";
+const ACTIVE: &str = "Software\\RuSteamToolsSwapTest\\ActiveProcess";
 
 #[derive(Debug, Clone, Default)]
 #[cfg_attr(target_os = "macos", allow(dead_code))]
@@ -1107,7 +1107,7 @@ fn wait_until(limit: Duration, mut f: impl FnMut() -> bool) -> bool {
 
 /// Run a game through the official client (started with `-silent` if it
 /// isn't running) and block until the game closes. `started` is called once
-/// Steam reports the game running. `steam_id` is the SteamInRust account:
+/// Steam reports the game running. `steam_id` is the RuSteamTools account:
 /// Steam signs in to it by itself when it remembers it. With `offline`,
 /// Steam starts in its own offline mode (if it isn't running already).
 /// Errors are for the player to read.
@@ -1164,7 +1164,7 @@ pub fn run_through_steam(app_id: AppId, args: &LaunchArgs, steam_id: u64, offlin
 }
 
 // Games with anti-cheat need the official client for as long as they run, so
-// SteamInRust starts it when it isn't open. Once they've closed, the Steam
+// RuSteamTools starts it when it isn't open. Once they've closed, the Steam
 // that was started only for them closes too.
 
 /// How long no game may run before the Steam we started closes: some games
@@ -1349,7 +1349,7 @@ struct LoginChanges {
     /// `config.vdf` `AlwaysShowUserChooser`.
     chooser: Option<(String, String)>,
     /// `loginusers.vdf` `WantsOfflineMode` / `SkipOfflineModeWarning` for a
-    /// game started while SteamInRust is offline: (key, steam id, before, ours).
+    /// game started while RuSteamTools is offline: (key, steam id, before, ours).
     #[serde(default)]
     offline: Vec<(String, String, String, String)>,
 }
@@ -1895,7 +1895,7 @@ mod tests {
         assert_eq!((string("SteamClientDll64").as_deref(), string("SteamClientDll").as_deref()), (ours64.to_str(), Some(valve32)));
         swap_exited("swap-test");
         assert_eq!(string("SteamClientDll64").as_deref(), Some(valve64));
-        let _ = Command::new("reg").args(["delete", r"HKCU\Software\SteamInRustSwapTest", "/f"]).output();
+        let _ = Command::new("reg").args(["delete", r"HKCU\Software\RuSteamToolsSwapTest", "/f"]).output();
     }
 
     #[test]
@@ -2205,9 +2205,9 @@ mod tests {
     #[test]
     fn dll_folder_goes_first_on_path() {
         let old = std::env::join_paths([r"C:\Windows", r"C:\Windows\System32"]).unwrap();
-        let path = super::path_with_dll_dir(Path::new(r"D:\Games\SteamInRust"), Some(&old)).unwrap();
+        let path = super::path_with_dll_dir(Path::new(r"D:\Games\RuSteamTools"), Some(&old)).unwrap();
         let dirs: Vec<PathBuf> = std::env::split_paths(&path).collect();
-        assert_eq!(dirs, [PathBuf::from(r"D:\Games\SteamInRust"), PathBuf::from(r"C:\Windows"), PathBuf::from(r"C:\Windows\System32")]);
+        assert_eq!(dirs, [PathBuf::from(r"D:\Games\RuSteamTools"), PathBuf::from(r"C:\Windows"), PathBuf::from(r"C:\Windows\System32")]);
     }
 
     #[test]

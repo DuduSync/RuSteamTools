@@ -6,7 +6,7 @@
 //! added in Steam (`userdata/<account>/config/shortcuts.vdf`) show up too.
 //!
 //! Custom art (icon, cover, background, logo, header) is copied into
-//! SteamInRust's data folder. Art set in Steam (`config/grid/`) is used
+//! RuSteamTools's data folder. Art set in Steam (`config/grid/`) is used
 //! when there's none of ours; Steam's files are only ever read.
 
 use model::{AppId, art};
@@ -56,7 +56,7 @@ pub struct CustomGame {
     pub icon: String,
     /// Read from Steam's shortcuts.vdf.
     pub from_steam: bool,
-    /// Last started from SteamInRust (Unix seconds).
+    /// Last started from RuSteamTools (Unix seconds).
     pub last_played: u64,
 }
 

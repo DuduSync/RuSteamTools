@@ -15,7 +15,7 @@ use super::screensaver::{self, Screensaver};
 use crate::app::SteamApp;
 use std::time::{Duration, Instant};
 
-const TITLE: &str = "SteamInRust screensaver";
+const TITLE: &str = "RuSteamTools screensaver";
 
 #[derive(Default)]
 pub struct OverGame {

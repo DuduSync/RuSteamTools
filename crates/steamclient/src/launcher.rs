@@ -1,6 +1,6 @@
 //! Steam Play on a Mac: the small "Steam" that runs inside Wine.
 //!
-//! SteamInRust starts `rundll32.exe C:\SteamInRust\steamclient64.dll,SteamInRustLaunch`
+//! RuSteamTools starts `rundll32.exe C:\RuSteamTools\steamclient64.dll,RuSteamToolsLaunch`
 //! in the game's Wine prefix. Like Proton's `steam.exe`, this stays running
 //! while the game does, because `steam_api` checks that the process named in
 //! `HKCU\Software\Valve\Steam\ActiveProcess\pid` is alive. It writes that key
@@ -12,7 +12,7 @@
 #[cfg(windows)]
 use std::ffi::c_void;
 
-/// What SteamInRust passes (environment variables, so paths with spaces
+/// What RuSteamTools passes (environment variables, so paths with spaces
 /// need no quoting through Wine's command line).
 pub const ENV_EXE: &str = "STEAMINRUST_LAUNCH_EXE";
 pub const ENV_DIR: &str = "STEAMINRUST_LAUNCH_DIR";
@@ -189,18 +189,18 @@ fn run() -> i32 {
     code as i32
 }
 
-/// `rundll32 steamclient64.dll,SteamInRustLaunch` (Unicode form, which
+/// `rundll32 steamclient64.dll,RuSteamToolsLaunch` (Unicode form, which
 /// rundll32 looks for first).
 #[cfg(windows)]
 #[unsafe(no_mangle)]
-pub unsafe extern "system" fn SteamInRustLaunchW(_hwnd: *mut c_void, _inst: *mut c_void, _cmd: *const u16, _show: i32) {
+pub unsafe extern "system" fn RuSteamToolsLaunchW(_hwnd: *mut c_void, _inst: *mut c_void, _cmd: *const u16, _show: i32) {
     finish(run());
 }
 
 /// The ANSI form, for a rundll32 that doesn't look for the `W` one.
 #[cfg(windows)]
 #[unsafe(no_mangle)]
-pub unsafe extern "system" fn SteamInRustLaunch(_hwnd: *mut c_void, _inst: *mut c_void, _cmd: *const u8, _show: i32) {
+pub unsafe extern "system" fn RuSteamToolsLaunch(_hwnd: *mut c_void, _inst: *mut c_void, _cmd: *const u8, _show: i32) {
     finish(run());
 }
 

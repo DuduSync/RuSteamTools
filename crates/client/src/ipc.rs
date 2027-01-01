@@ -2,7 +2,7 @@
 //! (see `crates/steamclient`).
 //!
 //! [`Server`] accepts connections on a per-run pipe name. Every request
-//! carries the token SteamInRust gave that launch; known tokens become a
+//! carries the token RuSteamTools gave that launch; known tokens become a
 //! [`Call`] for the online loop in `session.rs`, which answers from its own
 //! state and the CM connection (helpers below: user stats, storing stats,
 //! rich presence, player counts).
@@ -295,7 +295,7 @@ async fn accept(name: String, tokens: Tokens, tx: mpsc::UnboundedSender<Call>) {
         }
     };
     let _ = std::fs::set_permissions(&name, std::fs::Permissions::from_mode(0o600));
-    // Removed when SteamInRust stops listening.
+    // Removed when RuSteamTools stops listening.
     struct Cleanup(String);
     impl Drop for Cleanup {
         fn drop(&mut self) {
@@ -367,7 +367,7 @@ async fn serve_one<S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Send + 'sta
                     let _ = tx.send(Call { app_id, token: env.token, pid: env.pid, req: env.req, reply: rtx });
                     match tokio::time::timeout(wait, rrx).await {
                         Ok(Ok(r)) => r,
-                        _ => Reply::Err { message: "SteamInRust didn't answer".into() },
+                        _ => Reply::Err { message: "RuSteamTools didn't answer".into() },
                     }
                 }
             }
