@@ -1,66 +1,81 @@
 <p align="center">
-  <img src="docs/media/en/banner.png" alt="SteamInRust" width="100%">
+  <img src="docs/media/en/banner.png" alt="RuSteamTools" width="100%">
 </p>
 
 <p align="center">
-  <a href="#download"><b>Download</b></a> ·
-  <a href="#screenshots"><b>Screenshots</b></a> ·
-  <a href="#performance"><b>Benchmarks</b></a> ·
-  <a href="#build-from-source"><b>Build</b></a> ·
-  <a href="docs/parity.md"><b>Parity</b></a> ·
-  <a href="https://boosty.to/32tq"><b>Support</b></a> ·
-  <a href="README.ru.md"><b>Русский</b></a>
+  <a href="#download"><b>Download</b></a> |
+  <a href="#luatools"><b>LuaTools</b></a> |
+  <a href="#screenshots"><b>Screenshots</b></a> |
+  <a href="#build-from-source"><b>Build</b></a> |
+  <a href="docs/parity.md"><b>Parity</b></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/madonchik123/SteamInRust/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/madonchik123/SteamInRust?style=flat-square&color=4F8CFF"></a>
-  <a href="https://github.com/madonchik123/SteamInRust/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/madonchik123/SteamInRust/ci.yml?branch=main&style=flat-square&label=CI"></a>
-  <img alt="Platform" src="https://img.shields.io/badge/Windows%2010%2F11%20%C2%B7%20macOS%2011%2B-4F8CFF?style=flat-square">
+  <a href="https://github.com/DuduSync/RuSteamTools/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/DuduSync/RuSteamTools?style=flat-square&color=4F8CFF"></a>
+  <a href="https://github.com/DuduSync/RuSteamTools/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/DuduSync/RuSteamTools/ci.yml?branch=main&style=flat-square&label=CI"></a>
+  <img alt="Platform" src="https://img.shields.io/badge/Windows%2010%2F11%20(64--bit)-4F8CFF?style=flat-square">
   <img alt="License: GPL-3.0-or-later" src="https://img.shields.io/badge/license-GPL--3.0--or--later-2FB36B?style=flat-square">
 </p>
 
-<p align="center">
-  <img src="docs/media/en/store.png" alt="SteamInRust store page" width="100%">
-</p>
+# RuSteamTools
 
-# SteamInRust
+A native Steam desktop client written in Rust with [egui](https://github.com/emilk/egui), forked from [SteamInRust](https://github.com/madonchik123/SteamInRust), with the **LuaTools** pipeline built in: add games you don't own to your library from any store page, then install and play them like any other game.
 
-A native, unofficial Steam desktop client written in Rust with [egui](https://github.com/emilk/egui). No Chromium, no `steamwebhelper.exe` swarm—one GPU-rendered process that talks directly to Steam's servers.
+No Chromium, no `steamwebhelper.exe` swarm: one GPU-rendered process that talks directly to Steam's servers.
 
-- **Single process, low footprint** — ~104 MB idle private memory in v0.21.0 vs ~1 GB for Steam, ~2.5 s cold start.
-- **Full desktop client** — Store, Library, Downloads, Cloud saves, Friends & Chat, Groups, Inventory, Market, Community, Profiles, Screenshots, Broadcasts, and Support.
-- **Native Shift+Tab overlay** — Drawn directly inside D3D11/D3D12 games on Windows; floating window overlay on macOS and other renderers.
-- **Big Picture mode** — Controller-driven TV UI with right-stick & drag scrolling, Guide/Xbox mouse chords, power menu, and screensaver.
-- **Idle farming** — Accumulate playtime on multiple games without launching them, with stop-after timers and pause-on-launch.
-- **Windows & macOS** — Native universal macOS builds (Apple Silicon & Intel) with Steam Play support (CrossOver / Wine + DXVK).
-- **Anti-cheat safe** — Games using VAC, EAC, or BattlEye launch through the official Steam client.
-- **Extensible** — Custom themes ([docs/themes.md](docs/themes.md)) and sandboxed Rhai plugins ([docs/plugin-api.md](docs/plugin-api.md)).
-- **Built-in bug reports** — Error toasts, failed launches, and crashes capture scrubbed logs (`steamclient.log` included) for one-click GitHub issue drafts.
-- **7 languages** — English, Russian, Simplified Chinese, Spanish, Brazilian Portuguese, German, and French.
+This is my personal fork. If you want the original client without the LuaTools part, get it from [madonchik123/SteamInRust](https://github.com/madonchik123/SteamInRust).
 
----
+## What is different from SteamInRust
+
+- **"Add via Lua" button on every store page**: any game that is not in your library gets the button next to its price. One click fetches the LuaTools package for it and adds the game (plus its DLCs) to your library.
+- **LuaTools manager (Settings, LuaTools)**: lists every game added via Lua, with **Repair** (fetch the package again, e.g. to update manifests and depot keys) and **Remove** (delete the `.lua` and its manifests, drop the game from the library).
+- **Lua script parser** (`crates/lua-rules`): a sandboxed Lua 5.4 parser for `addappid`, `setmanifestid`, `addtoken`, `setappdepots`, `setappticket`, `seteticket` and friends.
+- **Package sources**: ManiLuaHub (no key needed), Hubcap (free API key, more manifests), ManifestHub, Steamtools.games and Ryuu. The Hubcap key lives in `keys.json` inside your Lua folder (never committed).
+- **Manifest request codes from public providers**: when Steam refuses a manifest for a game you don't own, the code is asked from 20770407, ManifestDeX, wudrm, SteamRun and OpenSteamTool, in that order.
+- **Depot keys from the Lua script**: when Steam denies a depot key, the 32 byte AES key written in the `.lua` is used instead, and manifests already on disk are used when the CDN answers 401.
+- **Everything else from SteamInRust**: Store, Library, Downloads, Cloud saves, Friends & Chat, Groups, Inventory, Market, Community, Profiles, Screenshots, Broadcasts, Support, the Shift+Tab overlay, Big Picture, idle farming, plugins and themes.
+
+## LuaTools
+
+Games added via Lua appear in the library, install through the normal download flow and start through RuSteamTools' own `steamclient` (games **without** anti-cheat; titles with VAC, EAC or BattlEye still go through the official Steam client and won't run with a Lua license).
+
+How it works under the hood:
+
+1. `addappid(app)` declares the app, `addappid(depot, 1, "<64 hex>")` a depot with its AES key, `addtoken(app, "token")` the PICS access token, `setmanifestid(depot, "gid", size)` pins a manifest.
+2. The package is fetched from the sources above, saved as `config\lua\<appid>.lua` plus `config\lua\<depot>_<gid>.manifest`, and merged into the library.
+3. Installing uses the depot keys from the Lua and, when the CDN refuses a manifest, a manifest request code from the public providers or the `.manifest` file on disk.
+
+Files live in `%APPDATA%\RuSteamTools\RuSteamTools\config\lua\`:
+
+| File | Purpose |
+| --- | --- |
+| `<appid>.lua` (or `stt_<appid>.lua`) | the LuaTools script for a game |
+| `<depot>_<gid>.manifest` | manifest files for the depots (optional when a provider gives the request code) |
+| `keys.json` | source API keys, e.g. `{"moapikey":"<hubcap key>"}` |
+
+You can also drop a `.lua` file (and its manifests) there by hand and restart the client.
+
+What Lua games can't do:
+
+- **Anti-cheat** (VAC, EAC, BattlEye, Vanguard): no.
+- **Denuvo / tickets and Steam DRM**: not handled in this version.
+- Online play only through community fixes (online-fix style), when they work.
 
 ## Download
 
-Grab binaries from [GitHub Releases](https://github.com/madonchik123/SteamInRust/releases/latest):
+Binaries come from [GitHub Releases](https://github.com/DuduSync/RuSteamTools/releases/latest):
 
 | File | Platform |
 | --- | --- |
-| `SteamInRust-Setup-<version>.exe` | **Windows 10/11 (64-bit)** — user-level installer with auto-updates |
-| `SteamInRust-<version>-portable.zip` | **Windows 10/11 (64-bit)** — portable archive (no auto-update) |
-| `SteamInRust-<version>-macos.dmg` | **macOS 11+ (Apple Silicon & Intel)** — universal binary, drag to Applications, auto-updates |
-| `SHA256SUMS*.txt` | SHA-256 checksums for verification |
+| `RuSteamTools-Setup-<version>.exe` | **Windows 10/11 (64-bit)**, user-level installer with auto-updates |
+| `RuSteamTools-<version>-portable.zip` | **Windows 10/11 (64-bit)**, portable archive (no auto-update) |
+| `SHA256SUMS.txt` | SHA-256 checksums |
 
-> **Unsigned binaries:** On Windows SmartScreen, click **More info → Run anyway**. On macOS, **right-click → Open → Open** (or allow in **System Settings → Privacy & Security → Open Anyway**).
+> The binaries are unsigned. On Windows SmartScreen, click **More info**, then **Run anyway**.
 
----
+The installed copy updates itself: **RuSteamTools menu, Check for updates** looks at this repository's latest release, downloads `RuSteamTools-Setup-<version>.exe`, checks it against `SHA256SUMS.txt` and installs it on the next start. Debug builds and the portable zip are never replaced.
 
-## Library and download settings
-
-- In **Settings → Storage**, choose a library folder and sort installed games by size or last played. Select games to see their combined size. **Move selected** opens the move dialog, where you can review the destination and available space before moving any files.
-- On a friend’s **Games** page, combine **Games in common** and **Installed here** to see which shared games are on this computer. **Online co-op** and **Multiplayer** use the game details already in your library. Private game lists stay hidden.
-- In **Downloads**, select the gear icon and set a **Temporary speed limit** in KB/s. Choose 15 minutes, 30 minutes, or 1 hour. The saved limit resumes when the timer ends, when you select **Restore now**, or when you restart the client.
-- Search **Settings** for a control by name. For example, enter `FPS`, `cache`, or `bandwidth` and select a result to go directly to it.
+Linux is **not supported yet**: SteamInRust is Windows plus macOS only. A Linux port (AppImage, overlay, Steam host) is planned by taking [Aurora](https://github.com/mollie2999/Aurora) as reference. macOS builds from upstream are no longer shipped here.
 
 ## Screenshots
 
@@ -68,113 +83,69 @@ Grab binaries from [GitHub Releases](https://github.com/madonchik123/SteamInRust
   <tr>
     <td width="50%">
       <img src="docs/media/en/library.png" alt="Library">
-      <p align="center"><sub><b>Library</b> — recent games, collections, dynamic filters</sub></p>
+      <p align="center"><sub><b>Library</b>: recent games, collections, dynamic filters</sub></p>
     </td>
     <td width="50%">
-      <img src="docs/media/en/community.png" alt="Community">
-      <p align="center"><sub><b>Community</b> — activity feed, screenshots, reviews</sub></p>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%">
-      <img src="docs/media/en/profile.png" alt="Profiles">
-      <p align="center"><sub><b>Profiles</b> — animated backgrounds, badges, showcases</sub></p>
-    </td>
-    <td width="50%">
-      <img src="docs/media/en/inventory.png" alt="Inventory">
-      <p align="center"><sub><b>Inventory</b> — live Market prices and order history</sub></p>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%">
-      <img src="docs/media/en/startup-race.gif" alt="Start-up race">
-      <p align="center"><sub><b>Start-up</b> — SteamInRust vs Steam side by side</sub></p>
-    </td>
-    <td width="50%">
-      <img src="docs/media/en/bigpicture.gif" alt="Big Picture">
-      <p align="center"><sub><b>Big Picture</b> — controller-first TV interface</sub></p>
+      <img src="docs/media/en/store.png" alt="Store">
+      <p align="center"><sub><b>Store</b>: with the Add via Lua button on game pages</sub></p>
     </td>
   </tr>
 </table>
 
-<sub>Captured with <code>--demo</code> sample data in the default SteamInRust theme (based on <a href="https://www.figma.com/community/file/1302616100790619521/steam-redesign">Steam Redesign</a> by Juxtopposed).</sub>
-
----
-
-## Performance
-
-Measured on Ryzen 5 5600, 16 GB RAM, Windows 11 (median of 3 runs, both clients opening on the library):
-
-| Metric | Steam | SteamInRust | Delta |
-| --- | ---: | ---: | ---: |
-| Cold start → first window | 6.3 s | **2.5 s** | **2.5× faster** |
-| Cold start → main window | 11.4 s | **2.4 s** | **4.8× faster** |
-| Cold start → library drawn | 19.1 s | **9.6 s** | **2× faster** |
-| Idle memory (private bytes) | 1,016 MB | **104 MB** | **9.8× less** |
-| Idle CPU | 7.7 % | **0.08–0.31 %** | **25–96× less** |
-| Processes | 8 | **1** | **7 fewer** |
-| Binary size | 1,084 MB | **42.3 MB** | **25× smaller** |
-| Open Store | 1.84 s | **0.81 s** | **2.3× faster** |
-| Open game page | 0.75 s | **0.03 s** | **25× faster** |
-| Open Friends & Chat | 1.21 s | **0.05 s** | **24× faster** |
-
-Full methodology, warm starts, and version history: [docs/benchmarks.md](docs/benchmarks.md).
-
----
-
-## Safety & Privacy
-
-- Credentials are stored in **Windows Credential Manager** / **macOS Keychain**.
-- Connects directly to Steam's official servers—no third-party backend or telemetry.
-- Bug reports stay local until you review and click **Open GitHub issue**; SteamIDs, tokens, and home paths are scrubbed automatically.
-- Anti-cheat games (VAC, EAC, BattlEye) always launch through the official Steam client.
-
----
+<sub>From the upstream SteamInRust capture set (default theme, based on <a href="https://www.figma.com/community/file/1302616100790619521/steam-redesign">Steam Redesign</a> by Juxtopposed).</sub>
 
 ## Build from Source
 
-Requires Rust (stable), `cmake` (for `opusic-sys` voice codec), and platform dev tools (MinGW/MSVC on Windows, Xcode Command Line Tools on macOS).
+Windows (the only supported platform right now). Requires:
 
-```bash
-git clone https://github.com/madonchik123/SteamInRust.git
-cd SteamInRust
+- Rust stable with the GNU toolchain: `rustup toolchain install stable-x86_64-pc-windows-gnu stable-x86_64-pc-windows-gnu --profile minimal` (the repo's `rust-toolchain.toml` picks it)
+- MSYS2 MinGW64: `gcc`, `binutils`, `cmake`, `ninja` (`voice` builds Opus with CMake)
+- MSYS2 MinGW32: `gcc`, `binutils`, for the 32-bit `steamclient32.dll`
 
-# Run without signing in using sample data
-cargo run -p steam-rs -- --demo
+```powershell
+$env:RUSTUP_TOOLCHAIN = "stable-x86_64-pc-windows-gnu"
+$env:PATH = "C:\Users\<you>\.cargo\bin;C:\msys64\mingw64\bin;C:\msys64\mingw32\bin;" + $env:PATH
 
-# Run tests
+cargo build -p rusteamtools            # debug app (target\debug\rusteamtools.exe)
+
+# 32-bit steamclient for 32-bit games (Celeste and friends)
+$env:SIR_MINGW32 = "C:\msys64\mingw32\bin"
+cargo xtask steamclient32
+
+# Release package: installer, portable zip, SHA256SUMS.txt
+cargo xtask package
+```
+
+Tests:
+
+```powershell
+cargo test -p lua-rules
 cargo test -p i18n
-cargo test -p client --lib launch
-cargo test -p steam-rs
+cargo test -p rusteamtools
 ```
 
-### Proxy
+Useful CLI helpers while developing:
 
-On Windows, the Steam connection automatically uses the configured system HTTP proxy (from Internet Settings) when `STEAMINRUST_PROXY` is unset. To override it explicitly (or on other platforms), set:
-
-```sh
-STEAMINRUST_PROXY=http://host:port
+```powershell
+cargo run -p client --example lua_add -- 504230    # fetch + save a game's Lua package from the sources
 ```
 
----
+### Environment variables
 
-## Documentation
-
-| Doc | Contents |
+| Variable | What it does |
 | --- | --- |
-| [docs/parity.md](docs/parity.md) | Area-by-area feature coverage vs official Steam |
-| [docs/steam-compatibility.md](docs/steam-compatibility.md) | `steamclient` DLL/dylib, anti-cheat handling, macOS Steam Play |
-| [docs/benchmarks.md](docs/benchmarks.md) | Benchmark methodology, ranges, and history |
-| [docs/plugin-api.md](docs/plugin-api.md) | Rhai plugin authoring guide |
-| [docs/themes.md](docs/themes.md) | Custom theme format and tokens |
-| [CHANGELOG.md](CHANGELOG.md) | Release history |
+| `RU_STEAM_LUA_DIR` | Overrides the Lua folder (default `<config>\lua`) |
+| `RU_STEAM_LUA_KEY_MOAPIKEY` | Hubcap API key, instead of `keys.json` |
+| `STEAMINRUST_PROXY` | HTTP proxy for the Steam connection |
+| `STEAMINRUST_LOG_FILE` | Log file path |
 
----
+## Credits
 
-## Support
-
-If you find SteamInRust useful, you can support development on [Boosty](https://boosty.to/32tq).
+- [SteamInRust](https://github.com/madonchik123/SteamInRust) by madonchik123: the client this fork is based on.
+- [SteamTools](https://github.com/SteamToolsProject/SteamTools) and [OpenSteamTool](https://github.com/OpenSteam001/OpenSteamTool): the Lua DSL, depot/manifest flow and the public manifest request code providers.
+- [GameNative-LuaTools](https://github.com/DuduSync/GameNative-LuaTools): the LuaTools pipeline in Kotlin/Rust that this port follows.
+- ManiLuaHub, Hubcap and the other community manifest sources.
 
 ## License
 
-GPL-3.0-or-later — see [LICENSE](LICENSE). Versions released prior to the relicensing remain under the MIT License ([LICENSE-MIT-HISTORICAL](LICENSE-MIT-HISTORICAL)). SteamInRust is an unofficial open-source project and is not affiliated with, endorsed, or sponsored by Valve Corporation.
+GPL-3.0-or-later: see [LICENSE](LICENSE). Versions from upstream released before the relicensing remain under the MIT License ([LICENSE-MIT-HISTORICAL](LICENSE-MIT-HISTORICAL)). RuSteamTools is an unofficial open-source project and is not affiliated with, endorsed, or sponsored by Valve Corporation. Steam is a trademark of Valve Corporation.
