@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.1.2](https://github.com/DuduSync/RuSteamTools/compare/v0.1.1...v0.1.2) (2026-12-31)
+
+
+### New
+
+* Store: the front page keeps loading shelves as you scroll, in both the Steam-like layout and the default one: Top Sellers, Specials, New Releases, Coming Soon, Top Rated, Steam Deck Verified, Co-op, Multiplayer, genres and more, built from Steam's own search filters; each shelf has "See more" to its full search
+* Store (Steam-like layout): Top Sellers, Specials, New Releases, Coming Soon and Demos open the full All Products page with filters and endless scroll; the front page's "Browse more" and "See more" links go there too
+
+
+### Fixes
+
+* Store search: every active filter shows as a removable label above the results, not only tags
+* Translations: the two new store strings are in all 8 languages (Turkish included)
+
 ## [0.1.1](https://github.com/DuduSync/RuSteamTools/compare/v0.1.0...v0.1.1) (2026-12-31)
 
 
