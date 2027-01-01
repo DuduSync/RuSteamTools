@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.1.3](https://github.com/DuduSync/RuSteamTools/compare/v0.1.2...v0.1.3) (2026-12-31)
+
+
+### New
+
+* README: download counters (total and latest release), views, stars and forks, and tags for Rust, Steam, LuaTools, egui, Windows and the license
+* README: every screenshot is now from RuSteamTools itself, in Brazilian Portuguese (docs/media/pt) and English (docs/media/en), with Big Picture as a PNG; the old Russian readme and media were removed
+
+
+### Fixes
+
+* Store: `section:*` links open the full filtered All Products page in the Steam-like layout, and empty shelves in the front page feed are skipped
+
 ## [0.1.2](https://github.com/DuduSync/RuSteamTools/compare/v0.1.1...v0.1.2) (2026-12-31)
 
 
