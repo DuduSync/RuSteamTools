@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.1](https://github.com/DuduSync/RuSteamTools/compare/v0.1.0...v0.1.1) (2026-12-31)
+
+
+### Fixes
+
+* updater: when the GitHub API fails (403 rate limit on shared networks), check the github.com releases page redirect instead and build the asset URLs from the tag
 ## [0.30.1](https://github.com/madonchik123/SteamInRust/compare/v0.30.0...v0.30.1) (2026-12-31)
 
 
