@@ -3733,3 +3733,11 @@
 "Custom Info Box" = "Özel Bilgi Kutusu"
 "Favorite Game" = "Favori Oyun"
 "Items Up for Trade" = "Takas Edilebilir Öğeler"
+
+# --- LuaTools manager ---
+"LuaTools" = "LuaTools"
+"Games added via LuaTools (not owned on Steam). Remove one here, or repair it to fetch its files again." = "LuaTools ile eklenen oyunlar (Steam'de sahip olunmayan). Buradan birini kaldırın veya dosyalarını yeniden indirmek için onarın."
+"No games added via LuaTools." = "LuaTools ile eklenen oyun yok."
+"Repair" = "Onar"
+"{n} depot(s) · {m} manifest(s)" = "{n} depo · {m} manifest"
+"Removed via LuaTools." = "LuaTools ile kaldırıldı."

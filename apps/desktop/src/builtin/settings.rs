@@ -40,11 +40,12 @@ enum Section {
     Controller,
     Accessibility,
     Plugins,
+    LuaTools,
     About,
 }
 
 /// The sections, in the design's order; `None` draws a divider.
-const SECTIONS: [Option<(Section, &str)>; 23] = [
+const SECTIONS: [Option<(Section, &str)>; 24] = [
     Some((Section::Account, "Account")),
     Some((Section::Friends, "Friends & Chat")),
     Some((Section::Family, "Family")),
@@ -67,6 +68,7 @@ const SECTIONS: [Option<(Section, &str)>; 23] = [
     Some((Section::Accessibility, "Accessibility")),
     None,
     Some((Section::Plugins, "Plugins")),
+    Some((Section::LuaTools, "LuaTools")),
     Some((Section::About, "About")),
 ];
 
@@ -172,6 +174,7 @@ impl Extension for Settings {
         use super::settings_account::AccountView;
         match arg {
             Some("plugins") => self.section = Section::Plugins,
+            Some("luatools") => self.section = Section::LuaTools,
             Some("family") => self.section = Section::Family,
             Some("privacy") => self.section = Section::Privacy,
             Some("appearance") => self.section = Section::Appearance,
@@ -205,6 +208,12 @@ impl Extension for Settings {
         if let client::Event::ProfileSaved { what: model::ProfileSave::Privacy, result } = event {
             if result.is_err() {
                 self.privacy_pending = None;
+            }
+        }
+        if let client::Event::LuaRemove { result, .. } = event {
+            match result {
+                Ok(()) => ctx.toast(t!("Removed via LuaTools.")),
+                Err(e) => ctx.toast(i18n::tr_dyn(e).to_string()),
             }
         }
     }
@@ -273,6 +282,33 @@ impl Extension for Settings {
                         ui.label(w::body_m(&t, t!("Scripts you install yourself. Each one runs in a sandbox and only gets the permissions you approve."), t.text_dim));
                         ui.add_space(t.spacing.md);
                         ctx.settings_for("plugins", ui);
+                    }),
+                    Section::LuaTools => group(ui, &t, t!("LuaTools"), |ui| {
+                        ui.label(w::body_m(&t, t!("Games added via LuaTools (not owned on Steam). Remove one here, or repair it to fetch its files again."), t.text_dim));
+                        ui.add_space(t.spacing.md);
+                        let entries = client::lua::entries();
+                        if entries.is_empty() {
+                            ui.label(w::body_m(&t, t!("No games added via LuaTools."), t.text_dim));
+                        }
+                        for e in entries {
+                            let name = ctx.state.apps.as_ref().and_then(|a| a.get(&e.app_id)).map(|a| a.name.clone()).unwrap_or_else(|| format!("App {}", e.app_id));
+                            ui.horizontal(|ui| {
+                                ui.vertical(|ui| {
+                                    ui.label(w::body_l(&t, name, t.text));
+                                    let sub = t!("{n} depot(s) · {m} manifest(s)", n = e.depots, m = e.manifests);
+                                    ui.label(w::body_m(&t, format!("#{} · {}", e.app_id, sub), t.text_dim));
+                                });
+                                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                    if w::button(ui, &t, None, t!("Remove"), w::Kind::Secondary, w::Size::Md).clicked() {
+                                        ctx.send(Command::LuaRemove { app_id: e.app_id });
+                                    }
+                                    if w::button(ui, &t, None, t!("Repair"), w::Kind::Secondary, w::Size::Md).clicked() {
+                                        ctx.send(Command::LuaAdd { app_id: e.app_id });
+                                    }
+                                });
+                            });
+                            ui.add_space(t.spacing.sm);
+                        }
                     }),
                     Section::Interface => interface(ui, &t, ctx, &self.flags, &mut self.handler),
                     Section::Store => group(ui, &t, t!("Store Preferences"), |ui| {

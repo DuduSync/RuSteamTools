@@ -3733,3 +3733,11 @@
 "Custom Info Box" = "自定义信息栏"
 "Favorite Game" = "最喜爱的游戏"
 "Items Up for Trade" = "待交易物品"
+
+# --- LuaTools manager ---
+"LuaTools" = "LuaTools"
+"Games added via LuaTools (not owned on Steam). Remove one here, or repair it to fetch its files again." = "通过 LuaTools 添加的游戏（未在 Steam 拥有）。可在此移除，或修复以重新下载其文件。"
+"No games added via LuaTools." = "没有通过 LuaTools 添加的游戏。"
+"Repair" = "修复"
+"{n} depot(s) · {m} manifest(s)" = "{n} 个 depot · {m} 个清单"
+"Removed via LuaTools." = "已通过 LuaTools 移除。"

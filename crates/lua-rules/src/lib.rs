@@ -134,6 +134,16 @@ impl AppRules {
         self.depot_keys.len()
     }
 
+    /// Every depot these rules mention: keys, manifest overrides and app depots.
+    pub fn depot_ids(&self) -> BTreeSet<DepotId> {
+        let mut out: BTreeSet<DepotId> = self.depot_keys.keys().copied().collect();
+        out.extend(self.manifests.keys().copied());
+        for depots in self.app_depots.values() {
+            out.extend(depots.iter().copied());
+        }
+        out
+    }
+
     /// True when at least one key isn't all zeros (all-zero = placeholder for
     /// "this source doesn't have the game").
     pub fn has_real_depot_key(&self) -> bool {

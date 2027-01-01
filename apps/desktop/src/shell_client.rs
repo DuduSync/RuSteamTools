@@ -126,6 +126,9 @@ fn menus(app: &mut SteamApp, ui: &mut Ui, t: &Theme, actions: &mut Vec<Action>, 
                 if item(ui, t, t!("Settings")) {
                     actions.push(page("settings", None));
                 }
+                if item(ui, t, t!("LuaTools")) {
+                    actions.push(page("settings", Some("luatools")));
+                }
                 line(ui, t);
                 if item(ui, t, t!("Exit")) {
                     app.request_exit(ui.ctx());

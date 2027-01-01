@@ -1131,6 +1131,9 @@ fn app_menu(app: &mut SteamApp, ui: &mut Ui, t: &Theme, actions: &mut Vec<Action
         if item(ui, icons::GEAR, t!("Settings")) {
             actions.push(Action::Navigate { page: "settings".into(), arg: None });
         }
+        if item(ui, icons::DOWNLOAD, t!("LuaTools")) {
+            actions.push(Action::Navigate { page: "settings".into(), arg: Some("luatools".into()) });
+        }
         if item(ui, icons::REFRESH, t!("Check for updates")) {
             crate::updater::check(ui.ctx().clone(), true);
         }

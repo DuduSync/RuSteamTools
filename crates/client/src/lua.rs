@@ -139,6 +139,82 @@ pub async fn merge(conn: &Connection, mut apps: Vec<OwnedApp>) -> Vec<OwnedApp> 
     apps
 }
 
+/// What a LuaTools-added game looks like on disk (for the manager page).
+#[derive(Debug, Clone)]
+pub struct Entry {
+    pub app_id: u32,
+    pub depots: usize,
+    pub manifests: usize,
+    pub has_token: bool,
+}
+
+/// One entry per `<appid>.lua` in the Lua folder (main apps only).
+pub fn entries() -> Vec<Entry> {
+    ensure_loaded();
+    let dir = lua_dir();
+    let mut out = Vec::new();
+    let Ok(read) = std::fs::read_dir(&dir) else {
+        return out;
+    };
+    for e in read.flatten() {
+        let path = e.path();
+        if !path.extension().is_some_and(|x| x.eq_ignore_ascii_case("lua")) {
+            continue;
+        }
+        let Some(app_id) = path.file_name().and_then(|n| n.to_str()).and_then(lua_rules::app_from_file_name) else { continue };
+        let Ok(src) = std::fs::read_to_string(&path) else { continue };
+        let mut rules = AppRules::new();
+        if rules.parse_named(Some(app_id), &src).is_err() {
+            continue;
+        }
+        let depots = rules.depot_ids();
+        let mut manifests = 0usize;
+        for depot in &depots {
+            let prefix = format!("{depot}_");
+            if let Ok(rd) = std::fs::read_dir(&dir) {
+                for f in rd.flatten() {
+                    let name = f.file_name().to_string_lossy().to_string();
+                    if name.starts_with(&prefix) && name.ends_with(".manifest") {
+                        manifests += 1;
+                    }
+                }
+            }
+        }
+        out.push(Entry { app_id, depots: depots.len(), manifests, has_token: rules.access_token(app_id).is_some() });
+    }
+    out.sort_by_key(|e| e.app_id);
+    out
+}
+
+/// Remove a LuaTools-added app: delete its `<appid>.lua` and the manifests of
+/// the depots it declared, then reload the rules. Returns every app id the
+/// lua declared (main app + DLCs) so the caller can drop them from the library.
+pub fn remove(app_id: u32) -> Result<Vec<u32>, String> {
+    let dir = lua_dir();
+    let path = dir.join(format!("{app_id}.lua"));
+    let src = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let mut rules = AppRules::new();
+    rules.parse_named(Some(app_id), &src)?;
+    let apps: Vec<u32> = rules.apps().collect();
+    let depots = rules.depot_ids();
+    std::fs::remove_file(&path).map_err(|e| e.to_string())?;
+    if let Ok(rd) = std::fs::read_dir(&dir) {
+        for f in rd.flatten() {
+            let name = f.file_name().to_string_lossy().to_string();
+            if !name.ends_with(".manifest") {
+                continue;
+            }
+            if let Some((dep, _)) = name.split_once('_') {
+                if dep.parse::<u32>().is_ok_and(|d| depots.contains(&d)) {
+                    let _ = std::fs::remove_file(f.path());
+                }
+            }
+        }
+    }
+    let _ = reload();
+    Ok(apps)
+}
+
 /// Parse a `.manifest`: plain Steam depotcache bytes, or the zipped CDN form.
 pub(crate) fn read_manifest(bytes: &[u8]) -> Option<depot::Manifest> {
     if let Ok(m) = depot::Manifest::parse(bytes) {

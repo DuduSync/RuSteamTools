@@ -1582,6 +1582,16 @@ async fn online(
                         sink(Event::LuaAdd { app_id, result });
                     });
                 }
+                Some(Command::LuaRemove { app_id }) => {
+                    let result = crate::lua::remove(app_id).map(|ids| {
+                        for id in ids {
+                            st.apps.remove(&id);
+                        }
+                        let list: Vec<OwnedApp> = st.apps.values().cloned().collect();
+                        sink(Event::Apps(list));
+                    });
+                    sink(Event::LuaRemove { app_id, result });
+                }
                 Some(Command::CartRemove { line_item_id }) => st.cart_remove(line_item_id, sink),
                 Some(Command::Screenshots(req)) => {
                     let (conn, sink, me, cell) = (st.conn.clone(), sink.clone(), st.me, st.download_cell.unwrap_or(st.cell_id));

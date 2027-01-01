@@ -3733,3 +3733,11 @@
 "Custom Info Box" = "Boîte d'informations personnalisée"
 "Favorite Game" = "Jeu favori"
 "Items Up for Trade" = "Objets à échanger"
+
+# --- LuaTools manager ---
+"LuaTools" = "LuaTools"
+"Games added via LuaTools (not owned on Steam). Remove one here, or repair it to fetch its files again." = "Jeux ajoutés via LuaTools (non possédés sur Steam). Supprimez-en un ici, ou réparez-le pour retélécharger ses fichiers."
+"No games added via LuaTools." = "Aucun jeu ajouté via LuaTools."
+"Repair" = "Réparer"
+"{n} depot(s) · {m} manifest(s)" = "{n} dépôt(s) · {m} manifeste(s)"
+"Removed via LuaTools." = "Supprimé via LuaTools."
