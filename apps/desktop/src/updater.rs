@@ -608,6 +608,61 @@ struct ApiAsset {
 }
 
 async fn latest() -> Result<Option<Release>, String> {
+    match latest_api().await {
+        Ok(release) => Ok(release),
+        Err(e) => {
+            // Shared networks (CGNAT, offices) burn the 60 requests/hour that
+            // api.github.com allows without a token, so a 403 there means
+            // nothing about the release: ask the releases page instead.
+            tracing::warn!("update check via the GitHub API failed ({e}); trying the releases page");
+            latest_page().await
+        }
+    }
+}
+
+/// `/releases/latest` redirects to `/releases/tag/<tag>`, which has no API
+/// quota. The asset names are known, so the download URLs are predictable.
+async fn latest_page() -> Result<Option<Release>, String> {
+    let client = reqwest::Client::builder()
+        .user_agent(concat!("RuSteamTools/", env!("CARGO_PKG_VERSION"), " (updater)"))
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(Duration::from_secs(20))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let resp = client.get(format!("https://github.com/{REPO}/releases/latest")).send().await.map_err(|e| e.to_string())?;
+    if !resp.status().is_redirection() {
+        // No release yet (404) or something else in the way.
+        return Ok(None);
+    }
+    let loc = resp.headers().get(reqwest::header::LOCATION).and_then(|v| v.to_str().ok()).unwrap_or_default();
+    let Some(tag) = loc.split("/tag/").nth(1).map(|t| t.trim_end_matches('/')).filter(|t| !t.is_empty()) else {
+        return Ok(None);
+    };
+    let tag = tag.to_string();
+    let version = tag.trim_start_matches('v').to_string();
+    let (setup_name, sums) = if cfg!(target_os = "macos") {
+        (format!("RuSteamTools-{version}-macos.dmg"), "SHA256SUMS-macos.txt")
+    } else {
+        (format!("RuSteamTools-Setup-{version}.exe"), "SHA256SUMS.txt")
+    };
+    let base = format!("https://github.com/{REPO}/releases/download/{tag}");
+    let setup_url = format!("{base}/{setup_name}");
+    // Confirm the asset exists (normal download host, no API involved).
+    let head = http().head(&setup_url).send().await.map_err(|e| e.to_string())?;
+    if !head.status().is_success() {
+        return Ok(None);
+    }
+    Ok(Some(Release {
+        version,
+        notes: String::new(),
+        page: format!("https://github.com/{REPO}/releases/tag/{tag}"),
+        setup_url,
+        setup_name,
+        sums_url: Some(format!("{base}/{sums}")),
+    }))
+}
+
+async fn latest_api() -> Result<Option<Release>, String> {
     let resp = http().get(format!("https://api.github.com/repos/{REPO}/releases/latest")).header("Accept", "application/vnd.github+json").send().await.map_err(|e| e.to_string())?;
     // Private repository or no release yet.
     if resp.status() == reqwest::StatusCode::NOT_FOUND {
