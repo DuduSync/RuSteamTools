@@ -28,7 +28,7 @@ pub struct InstallRequest {
     /// has (see [`target_os`]).
     #[serde(default)]
     pub os: String,
-    /// An update SteamInRust queued by itself, not one the player asked for:
+    /// An update RuSteamTools queued by itself, not one the player asked for:
     /// it keeps to the hours picked for automatic updates.
     #[serde(default)]
     pub auto: bool,
@@ -121,10 +121,10 @@ pub fn version_size(os: &str, app: &OwnedApp, owned: &HashSet<AppId>, branch: &s
 pub const EMPTY_VERSION: &str = "Steam has no files of this version of the game for your account. If it has a Windows version, install that one through Steam Play.";
 
 /// The library folder is read-only for this Windows account (Steam's own
-/// background service can still write there, SteamInRust can't). Checked
+/// background service can still write there, RuSteamTools can't). Checked
 /// before downloading: otherwise the whole game downloads and then never
 /// shows as installed, because its app manifest can't be written.
-pub const LIBRARY_READ_ONLY: &str = "SteamInRust can't write to this library folder (only administrators can change it), so the game would download but never show as installed. Install it in another folder, or give your Windows account write access to this one.";
+pub const LIBRARY_READ_ONLY: &str = "RuSteamTools can't write to this library folder (only administrators can change it), so the game would download but never show as installed. Install it in another folder, or give your Windows account write access to this one.";
 
 /// Can this account write what an install of `dir` (a game folder inside
 /// `<library>/steamapps/common`) needs: the app manifest in `steamapps` and
@@ -216,30 +216,62 @@ pub(crate) async fn depot_key(conn: &Connection, app: AppId, depot: u32) -> Resu
         .map_err(|e| e.to_string())?;
     let r: CMsgClientGetDepotDecryptionKeyResponse = reply.body().map_err(|e| e.to_string())?;
     if r.eresult() == eresult::ACCESS_DENIED {
+        // LuaTools: a script can give the key of a depot the account doesn't own.
+        if let Some(key) = crate::lua::depot_key(depot) {
+            return Ok(key.to_vec());
+        }
         // For content this means the license doesn't include this depot
         // (optional content, another region's files, a DLC you don't own).
         return Err(format!("your license doesn't include depot {depot}"));
     }
     if r.eresult() != eresult::OK {
+        if let Some(key) = crate::lua::depot_key(depot) {
+            return Ok(key.to_vec());
+        }
         return Err(eresult::describe(r.eresult(), &format!("depot {depot}")));
     }
     Ok(r.depot_encryption_key().to_vec())
 }
 
+/// A manifest from the CDN, or from the LuaTools `.manifest` on disk when the
+/// CDN refuses it (an unowned app has no manifest request code).
+async fn fetch_manifest(cdn: &depot::Cdn, conn: &Connection, app: AppId, depot: u32, gid: u64, branch: &str) -> Result<Vec<u8>, String> {
+    let code = request_code(conn, app, depot, gid, branch).await;
+    match cdn.manifest(depot, gid, code).await {
+        Ok(raw) => depot::Manifest::unzip_cdn(&raw).map_err(|e| e.to_string()),
+        Err(e) => {
+            if let Some(bytes) = crate::lua::manifest_bytes(depot, gid) {
+                let bytes = if depot::Manifest::parse(&bytes).is_ok() { bytes } else { depot::Manifest::unzip_cdn(&bytes).map_err(|e| e.to_string())? };
+                tracing::info!("LuaTools: manifest {depot}_{gid} from disk (CDN: {e})");
+                Ok(bytes)
+            } else {
+                Err(e.to_string())
+            }
+        }
+    }
+}
+
 pub(crate) async fn request_code(conn: &Connection, app: AppId, depot: u32, gid: u64, branch: &str) -> u64 {
-    conn.call::<_, CContentServerDirectoryGetManifestRequestCodeResponse>(
-        "ContentServerDirectory.GetManifestRequestCode#1",
-        &CContentServerDirectoryGetManifestRequestCodeRequest {
-            app_id: Some(app),
-            depot_id: Some(depot),
-            manifest_id: Some(gid),
-            app_branch: Some(branch.to_string()),
-            branch_password_hash: None,
-        },
-    )
-    .await
-    .map(|r| r.manifest_request_code())
-    .unwrap_or(0)
+    let code = conn
+        .call::<_, CContentServerDirectoryGetManifestRequestCodeResponse>(
+            "ContentServerDirectory.GetManifestRequestCode#1",
+            &CContentServerDirectoryGetManifestRequestCodeRequest {
+                app_id: Some(app),
+                depot_id: Some(depot),
+                manifest_id: Some(gid),
+                app_branch: Some(branch.to_string()),
+                branch_password_hash: None,
+            },
+        )
+        .await
+        .map(|r| r.manifest_request_code())
+        .unwrap_or(0);
+    if code != 0 {
+        return code;
+    }
+    // LuaTools: an app the account doesn't own never gets a code from Steam;
+    // ask the public providers (20770407, manifestdex, wudrm...).
+    crate::lua::request_code(depot, gid).await.unwrap_or(0)
 }
 
 /// Added to a game's `StateFlags` while an update writes into its installed
@@ -445,9 +477,7 @@ pub async fn run(
                 continue;
             }
         };
-        let code = request_code(&conn, app.app_id, d.id, gid, &req.branch).await;
-        let raw = cdn.manifest(d.id, gid, code).await.map_err(|e| e.to_string())?;
-        let unzipped = depot::Manifest::unzip_cdn(&raw).map_err(|e| e.to_string())?;
+        let unzipped = fetch_manifest(&cdn, &conn, app.app_id, d.id, gid, &req.branch).await?;
         let mut manifest = depot::Manifest::parse(&unzipped).map_err(|e| e.to_string())?;
         manifest.decrypt_names(&key).map_err(|e| e.to_string())?;
         raw_manifests.push((d.id, gid, unzipped));
@@ -640,9 +670,7 @@ async fn install_shared(conn: &Connection, cdn: &Arc<depot::Cdn>, app: &OwnedApp
                     }
                 },
             };
-            let code = request_code(conn, from, depot, gid, "public").await;
-            let raw = cdn.manifest(depot, gid, code).await.map_err(|e| e.to_string())?;
-            let unzipped = depot::Manifest::unzip_cdn(&raw).map_err(|e| e.to_string())?;
+            let unzipped = fetch_manifest(cdn, conn, from, depot, gid, "public").await?;
             let mut manifest = depot::Manifest::parse(&unzipped).map_err(|e| e.to_string())?;
             manifest.decrypt_names(&key).map_err(|e| e.to_string())?;
             raw_manifests.push((depot, gid, unzipped));
@@ -918,7 +946,7 @@ pub fn official_steam_download_pending(library: &Path, app_id: AppId) -> bool {
         .any(|e| e.file_name().to_string_lossy().starts_with(&prefix))
 }
 
-/// Remove stale official Steam download state for `app_id` once SteamInRust
+/// Remove stale official Steam download state for `app_id` once RuSteamTools
 /// has written an up-to-date `appmanifest_<app_id>.acf` (`StateFlags: 4`), so
 /// official Steam doesn't think an update is still pending and re-download it.
 pub fn clean_official_steam_download_state(library: &Path, app_id: AppId) -> usize {

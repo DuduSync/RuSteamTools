@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
 members = ["apps/desktop", "apps/installer", "crates/*", "xtask"]
-# steamclient builds the DLL games load (it must sit next to steam-rs.exe).
+# steamclient builds the DLL games load (it must sit next to rusteamtools.exe).
 default-members = ["apps/desktop", "crates/steamclient"]
 
 [workspace.package]
@@ -28,6 +28,7 @@ depot = { path = "crates/depot" }
 video = { path = "crates/video" }
 voice = { path = "crates/voice" }
 sonypad = { path = "crates/sonypad" }
+lua-rules = { path = "crates/lua-rules" }
 
 # Protocol
 prost = "0.14"

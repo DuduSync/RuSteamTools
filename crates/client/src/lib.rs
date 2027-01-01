@@ -9,6 +9,7 @@
 //! can render, so extensions see exactly the same data as built-in pages.
 
 pub mod download;
+pub mod lua;
 pub mod workshop;
 pub mod hub;
 pub mod broadcast;
@@ -617,9 +618,9 @@ pub enum Event {
     /// The `STEAMINRUST_IPC` value for a game started by hand ([`Command::AttachGame`]).
     GameAttached { app_id: AppId, env: String },
     /// A game asked for Steam's overlay (see `ipc::protocol::Request::Overlay`
-    /// for `dialog` and `target`): SteamInRust's overlay should open there.
+    /// for `dialog` and `target`): RuSteamTools's overlay should open there.
     GameOverlay { app_id: AppId, dialog: String, target: String },
-    /// How a game is being started: with SteamInRust's steamclient, through
+    /// How a game is being started: with RuSteamTools's steamclient, through
     /// the official Steam client (anti-cheat), or without Steam features.
     LaunchMode { app_id: AppId, mode: LaunchMode },
     /// Steam Cloud is syncing a game's saves (before launch or after exit).

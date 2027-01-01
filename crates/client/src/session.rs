@@ -2098,6 +2098,8 @@ impl Online {
                 tokio::spawn(async move {
                     match pics::resolve(&conn, &licenses, &dates).await {
                         Ok(apps) => {
+                            // LuaTools: apps whose licence came from Lua scripts.
+                            let apps = crate::lua::merge(&conn, apps).await;
                             let _ = tx.send(apps);
                         }
                         Err(e) => sink(Event::Error(format!("Could not load library: {e}"))),
@@ -2218,7 +2220,7 @@ impl Online {
                         }
                         entry.lobby = lobby;
                         // Mirror our own lobby/connect info for OfficialSteam games (e.g. CS2)
-                        // so SteamInRust's overlay can offer lobby/connect invites (#323).
+                        // so RuSteamTools's overlay can offer lobby/connect invites (#323).
                         if id == self.me {
                             if let Some(app) = entry.game_app_id.filter(|a| self.official.contains_key(a)) {
                                 if let Some(l) = lobby {
@@ -3550,7 +3552,7 @@ async fn reload_achievements(conn: Connection, me: SteamId, app_id: AppId, langu
         }
         // Like Steam: install scripts (DirectX, Visual C++, registry…) run
         // before the game, the first time. The official client does its own.
-        let native = matches!(mode, crate::LaunchMode::SteamInRust | crate::LaunchMode::NoSteam { .. });
+        let native = matches!(mode, crate::LaunchMode::RuSteamTools | crate::LaunchMode::NoSteam { .. });
         if native && self.setup_checked.insert(app_id) {
             let library = dir.parent().and_then(|c| c.parent()).and_then(|s| s.parent()).map(std::path::Path::to_path_buf);
             let steps = library.as_deref().map(|l| crate::installscript::pending(l, app_id, self.steam_root.clone())).unwrap_or_default();
@@ -3596,7 +3598,7 @@ async fn reload_achievements(conn: Connection, me: SteamId, app_id: AppId, langu
                 });
                 return Ok(());
             }
-            crate::LaunchMode::SteamInRust => {
+            crate::LaunchMode::RuSteamTools => {
                 let token = self.ipc.register(app_id);
                 let is64 = launch::exe_is_64bit(app, dir, args.launch_index).unwrap_or(true);
                 let dll = launch::steamclient_dll(is64);
@@ -3715,7 +3717,7 @@ async fn reload_achievements(conn: Connection, me: SteamId, app_id: AppId, langu
         let (conn, me) = (self.conn.clone(), self.me);
         match req {
             Request::Hello if self.link != Link::Online => {
-                tracing::info!("game {app_id} (pid {pid}) connected to SteamInRust's steamclient (offline)");
+                tracing::info!("game {app_id} (pid {pid}) connected to RuSteamTools's steamclient (offline)");
                 dll_loaded(&token, pid);
                 let mut session = self.ipc_session(app_id);
                 session.stats = offline::offline_view(&offline::load_stats(me, app_id));
@@ -3732,7 +3734,7 @@ async fn reload_achievements(conn: Connection, me: SteamId, app_id: AppId, langu
                 let _ = reply.send(Reply::Stored { eresult: eresult::OK, crc });
             }
             Request::Hello => {
-                tracing::info!("game {app_id} (pid {pid}) connected to SteamInRust's steamclient");
+                tracing::info!("game {app_id} (pid {pid}) connected to RuSteamTools's steamclient");
                 dll_loaded(&token, pid);
                 let session = self.ipc_session(app_id);
                 let language = session.game_language.clone();

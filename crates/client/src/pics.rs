@@ -158,7 +158,7 @@ async fn app_tokens(conn: &Connection, ids: &[AppId]) -> Result<HashMap<AppId, u
     Ok(out)
 }
 
-async fn app_info(
+pub(crate) async fn app_info(
     conn: &Connection,
     ids: &[AppId],
     tokens: &HashMap<AppId, u64>,
