@@ -107,6 +107,8 @@ All native, no web view.
 | | |
 | --- | --- |
 | Front page, search, tags and genres with filters, wishlist (the heart fills at once and shows what's already on it) | Done |
+| Front page in the Steam-like layout keeps loading shelves as you scroll (Top Sellers, Specials, New Releases, Steam Deck Verified, co-op, multiplayer, genres and more, built from Steam's own search filters), each with "See more" to its full search; Top Sellers, Specials, New Releases and Coming Soon open the full filtered All Products list | Done |
+| Active filters above the store search results as labels to click away (tags, the store's own short lists, players, controller, Deck…) | Done |
 | Game pages: screenshots, trailers, description, requirements (tabs per system), languages (interface, full audio, subtitles), review score, tags, DLC | Done |
 | Reviews on game pages: friends' reviews first, most helpful and recently posted, hours on record and at review time, helpful/funny votes, positive share for the past month and all time | Done |
 | Demos: a "Demo available" tag in lists and Steam's "Download demo" box on the game page; unreleased games show their expected release date | Done |

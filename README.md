@@ -35,6 +35,7 @@ Este e meu fork pessoal. Quer o cliente original, sem a parte do LuaTools? Pegue
 
 - **Um processo, leve**: ~104 MB de memoria parado contra ~1 GB do Steam, ~2,5 s para abrir.
 - **Cliente desktop completo**: Loja, Biblioteca, Downloads, saves na nuvem, Amigos e chat, Grupos, Inventario, Mercado, Comunidade, Perfis, Capturas de tela, Transmissoes e Suporte.
+- **Home da Loja com scroll infinito**: no layout estilo Steam, a home da Loja continua carregando prateleiras (Mais vendidos, Ofertas, Lancamentos, generos e mais) conforme voce rola, cada uma com "Ver mais" para a busca completa; Mais vendidos, Ofertas, Lancamentos e Em breve abrem a lista completa de produtos com filtros.
 - **LuaTools embutido**: botao **Adicionar via Lua** em toda pagina da loja, o gerenciador em **Configuracoes > LuaTools** (Reparar e Remover), parser de Lua em sandbox, fontes de pacotes da comunidade, provedores publicos de manifest request code e chaves de depot tiradas do Lua. Detalhes em [LuaTools](#luatools).
 - **Overlay Shift+Tab nativo**: desenhado dentro de jogos D3D11/D3D12 no Windows; janela flutuante nos outros renderers.
 - **Modo Big Picture**: interface de TV para controle, com rolagem no analogico direito e arrastao, atalhos do Guide/Xbox, menu de energia e protetor de tela.
@@ -42,7 +43,7 @@ Este e meu fork pessoal. Quer o cliente original, sem a parte do LuaTools? Pegue
 - **Amigo do anti-cheat**: jogos com VAC, EAC ou BattlEye abrem pelo Steam oficial. Jogos adicionados via Lua com anti-cheat nao rodam assim.
 - **Extensivel**: temas em [docs/themes.md](docs/themes.md) e plugins Rhai em [docs/plugin-api.md](docs/plugin-api.md).
 - **Relatos de bug embutidos**: toasts de erro, falhas ao abrir e crashes guardam logs limpos (`steamclient.log` incluso) para rascunho de issue no GitHub em um clique.
-- **7 idiomas**: ingles, russo, chines simplificado, espanhol, portugues do Brasil, alemao e frances.
+- **8 idiomas**: ingles, russo, chines simplificado, espanhol, portugues do Brasil, alemao, frances e turco.
 
 ---
 
@@ -281,6 +282,7 @@ This is my personal fork. If you want the original client without the LuaTools p
 
 - **Single process, low footprint**: ~104 MB idle private memory vs ~1 GB for Steam, ~2.5 s cold start.
 - **Full desktop client**: Store, Library, Downloads, Cloud saves, Friends & Chat, Groups, Inventory, Market, Community, Profiles, Screenshots, Broadcasts, and Support.
+- **Infinite Store home**: in the Steam-like layout, the Store front page keeps loading shelves (Top Sellers, Specials, New Releases, genres and more) as you scroll, each with "See more" to its full search; Top Sellers, Specials, New Releases and Coming Soon open the full filtered All Products list.
 - **LuaTools built in**: an **Add via Lua** button on every store page, the **Settings > LuaTools** manager (Repair and Remove), a sandboxed Lua script parser, community manifest sources, public manifest request code providers and depot keys from the Lua script. Details in [LuaTools](#luatools-1).
 - **Native Shift+Tab overlay**: drawn directly inside D3D11/D3D12 games on Windows; floating window overlay on other renderers.
 - **Big Picture mode**: controller-driven TV UI with right-stick and drag scrolling, Guide/Xbox mouse chords, power menu, and screensaver.
@@ -288,7 +290,7 @@ This is my personal fork. If you want the original client without the LuaTools p
 - **Anti-cheat safe**: games using VAC, EAC, or BattlEye launch through the official Steam client. Lua-added games with anti-cheat don't run this way.
 - **Extensible**: custom themes ([docs/themes.md](docs/themes.md)) and sandboxed Rhai plugins ([docs/plugin-api.md](docs/plugin-api.md)).
 - **Built-in bug reports**: error toasts, failed launches, and crashes capture scrubbed logs (`steamclient.log` included) for one-click GitHub issue drafts.
-- **7 languages**: English, Russian, Simplified Chinese, Spanish, Brazilian Portuguese, German, and French.
+- **8 languages**: English, Russian, Simplified Chinese, Spanish, Brazilian Portuguese, German, French, and Turkish.
 
 ---
 

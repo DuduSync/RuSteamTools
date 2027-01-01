@@ -3741,3 +3741,5 @@
 "Repair" = "Reparar"
 "{n} depot(s) · {m} manifest(s)" = "{n} depot(s) · {m} manifiesto(s)"
 "Removed via LuaTools." = "Eliminado mediante LuaTools."
+"You've reached the end" = "Has llegado al final"
+"Start over" = "Empezar de nuevo"

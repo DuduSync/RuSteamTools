@@ -50,7 +50,13 @@ impl Store {
         let row = |label: &str, go: Go| Some((label.to_string(), go));
         let mut browse = vec![row(t!("All Products"), Go::View(View::Products(Search::default().to_query()))), None];
         if let Some(Ok((_, sections))) = self.front_data() {
-            browse.extend(sections.iter().map(|s| Some((i18n::tr_dyn(&s.title).to_string(), Go::View(View::Section(s.id.clone()))))));
+            browse.extend(sections.iter().map(|s| {
+                let go = match super::feed::section_search(&s.id) {
+                    Some(q) => Go::View(View::Products(q.to_query())),
+                    None => Go::View(View::Section(s.id.clone())),
+                };
+                Some((i18n::tr_dyn(&s.title).to_string(), go))
+            }));
             browse.push(None);
         }
         browse.extend([row(t!("Points Shop"), Go::View(View::Points)), row(t!("Cart"), Go::View(View::Cart)), row(t!("Store preferences"), Go::Page("settings", "store"))]);
@@ -63,7 +69,9 @@ impl Store {
         let categories = tags(&CATEGORIES.iter().map(|c| (c.0, c.2)).collect::<Vec<_>>());
         let play = tags(&[(4182, "Singleplayer"), (3859, "Multiplayer"), (1685, "Co-op"), (3843, "Online Co-Op"), (3841, "Local Co-Op"), (10816, "Split Screen"), (128, "Massively Multiplayer"), (7481, "Controller"), (21978, "VR")]);
         let mut special = tags(&[(113, "Free to Play"), (493, "Early Access"), (8013, "Software"), (7948, "Soundtrack")]);
-        special.extend([None, row(t!("Demos"), Go::Web("https://store.steampowered.com/demos/")), row(t!("Gift cards"), Go::Web("https://store.steampowered.com/digitalgiftcards/"))]);
+        let mut demos = Search::default();
+        demos.picks.push(("category1".into(), "10".into()));
+        special.extend([None, row(t!("Demos"), Go::View(View::Products(demos.to_query()))), row(t!("Gift cards"), Go::Web("https://store.steampowered.com/digitalgiftcards/"))]);
         let hardware = vec![
             row("Steam Deck", Go::Web("https://store.steampowered.com/hardware/steamdeck")),
             row("Steam Machine", Go::Web("https://store.steampowered.com/hardware/steammachine")),
@@ -260,23 +268,25 @@ impl Store {
             s.items.retain(|i| self.safe(i.app_id) != Some(false));
         }
         if sale.is_none() {
-            heading(ui, t, t!("Featured & recommended"), None);
+            heading(ui, t, "featured", t!("Featured & recommended"), None);
         }
         self.client_capsules(ui, t, ctx, "client-featured", &featured, true);
         ui.add_space(t.px(44.0));
         if let Some(s) = sections.iter().find(|s| s.id == "specials") {
-            if heading(ui, t, &i18n::tr_dyn(&s.title), Some(t!("Browse more"))) {
-                self.open(View::Section(s.id.clone()));
+            if heading(ui, t, ("section", s.id.as_str()), &i18n::tr_dyn(&s.title), Some(t!("Browse more"))) {
+                self.open_section(&s.id);
             }
             self.client_capsules(ui, t, ctx, "client-specials", &s.items.clone(), false);
             ui.add_space(t.px(44.0));
         }
-        if heading(ui, t, t!("Browse by category"), Some(t!("Browse more"))) {
+        if heading(ui, t, "categories", t!("Browse by category"), Some(t!("Browse more"))) {
             self.open(View::Browse);
         }
         self.client_categories(ui, t);
         ui.add_space(t.px(44.0));
         self.client_list(ui, t, ctx, &sections);
+        ui.add_space(t.px(44.0));
+        self.home_feed(ui, t, ctx);
         ui.add_space(t.px(80.0));
     }
 
@@ -486,7 +496,7 @@ impl Store {
         let more = column(t, more);
         line_of_text(ui, pos2(more.left(), more.center().y), &format!("{}:", t!("See more")), w::font(t.px(13.0)), t.text_dim, t.px(200.0));
         if text_link(ui, "client-more", pos2(more.left() + t.px(80.0), more.center().y), &i18n::tr_dyn(&section.title), w::font_medium(t.px(13.0)), vec2(4.0, 6.0), |h| w::mix(t.text, t.accent, h)).clicked() {
-            self.open(View::Section(section.id.clone()));
+            self.open_section(&section.id);
         }
         let _ = ctx;
     }
@@ -538,7 +548,7 @@ impl Store {
 
 /// A part's title over the column, with a button at its right end; true when
 /// that was clicked.
-fn heading(ui: &mut Ui, t: &Theme, title: &str, more: Option<&str>) -> bool {
+pub(super) fn heading(ui: &mut Ui, t: &Theme, id: impl egui::AsIdSalt, title: &str, more: Option<&str>) -> bool {
     let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), t.px(38.0)), Sense::hover());
     let col = column(t, row);
     let y = col.top() + t.px(13.0);
@@ -546,7 +556,7 @@ fn heading(ui: &mut Ui, t: &Theme, title: &str, more: Option<&str>) -> bool {
     let Some(more) = more else { return false };
     let g = ui.painter().layout_no_wrap(more.to_uppercase(), w::font_medium(t.px(11.0)), t.text);
     let b = Rect::from_min_max(pos2(col.right() - g.size().x - t.px(20.0), y - t.px(11.0)), pos2(col.right(), y + t.px(11.0)));
-    let (r, look) = boxed(ui, t, ("store-more", title), b, &t.components.button_secondary, false);
+    let (r, look) = boxed(ui, t, ("store-more", id), b, &t.components.button_secondary, false);
     ui.painter().galley(b.center() - g.size() / 2.0, g, look.text);
     r.clicked()
 }
@@ -598,7 +608,7 @@ fn pager(ui: &mut Ui, t: &Theme, row: Rect, key: &str, pages: usize, page: usize
 }
 
 /// "ON WISHLIST" or "IN LIBRARY" at a picture's top left corner.
-fn flag(ui: &Ui, t: &Theme, img: Rect, label: &str, color: Color32, starred: bool) {
+pub(super) fn flag(ui: &Ui, t: &Theme, img: Rect, label: &str, color: Color32, starred: bool) {
     let fill = w::mix(color, t.bg, 0.45);
     let g = ui.painter().layout_no_wrap(label.to_uppercase(), w::font_semibold(t.px(10.0)), t.on_accent);
     let left = if starred { t.px(19.0) } else { t.px(6.0) };

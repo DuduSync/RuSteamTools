@@ -42,6 +42,8 @@ mod curators;
 pub(crate) mod suggest;
 #[path = "store_client.rs"]
 mod like_client;
+#[path = "store_feed.rs"]
+mod feed;
 #[path = "store_search.rs"]
 mod products;
 #[path = "store_demo.rs"]
@@ -195,6 +197,8 @@ pub struct Store {
     curators: curators::Curators,
     /// The search page of the Steam-like layout, and whether that's on.
     finder: products::Finder,
+    /// Extra shelves under the front page, loaded as you scroll down.
+    feed: feed::Feed,
     client: bool,
     /// Names of the bundles in the cart.
     cart_bundles: Option<(Vec<u32>, Shared<Vec<(u32, String, String, AppId)>>)>,
@@ -269,6 +273,7 @@ impl Store {
             offers: Default::default(),
             curators: Default::default(),
             finder: Default::default(),
+            feed: Default::default(),
             client: false,
             cart_bundles: None,
             search: None,
@@ -463,6 +468,7 @@ impl Store {
             self.offers.clear();
             self.curators.clear();
             self.finder.clear();
+            self.feed.clear();
             self.cart_bundles = None;
         }
         true

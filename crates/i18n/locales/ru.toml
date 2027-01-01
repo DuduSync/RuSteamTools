@@ -3741,3 +3741,5 @@
 "Repair" = "Восстановить"
 "{n} depot(s) · {m} manifest(s)" = "{n} депо · {m} манифест(ов)"
 "Removed via LuaTools." = "Удалено через LuaTools."
+"You've reached the end" = "Вы дошли до конца"
+"Start over" = "Начать заново"

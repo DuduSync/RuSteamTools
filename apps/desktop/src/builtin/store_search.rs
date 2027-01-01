@@ -239,9 +239,19 @@ impl Store {
         if !search.term.is_empty() {
             labels.push((format!("\"{}\"", search.term), None));
         }
-        for (param, value) in search.picks.iter().filter(|(p, _)| p == "tags" || p == "untags") {
-            let known = f.choices("tags").iter().find(|c| c.value == *value).map(|c| c.label.clone());
-            let name = known.or_else(|| self.tag_name(value.parse().ok()?)).unwrap_or_else(|| "…".into());
+        for (param, value) in &search.picks {
+            let known = f.choices(param).iter().find(|c| c.value == *value).map(|c| c.label.clone());
+            let name = match param.as_str() {
+                "tags" | "untags" => known.or_else(|| self.tag_name(value.parse().ok()?)).unwrap_or_else(|| "…".into()),
+                // The store's own short lists, which aren't in the filter column.
+                "filter" => match value.as_str() {
+                    "topsellers" => t!("Top Sellers").to_string(),
+                    "popularnew" => t!("New & trending").to_string(),
+                    "comingsoon" => t!("Coming Soon").to_string(),
+                    _ => value.clone(),
+                },
+                _ => known.unwrap_or_else(|| value.clone()),
+            };
             labels.push((if param == "untags" { format!("−  {name}") } else { name }, Some((param.clone(), value.clone()))));
         }
         let col = column(t, ui.available_rect_before_wrap());

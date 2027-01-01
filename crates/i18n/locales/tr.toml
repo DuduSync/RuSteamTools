@@ -3741,3 +3741,5 @@
 "Repair" = "Onar"
 "{n} depot(s) · {m} manifest(s)" = "{n} depo · {m} manifest"
 "Removed via LuaTools." = "LuaTools ile kaldırıldı."
+"You've reached the end" = "Sonuna ulaştınız"
+"Start over" = "Baştan başla"

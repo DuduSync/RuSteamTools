@@ -154,6 +154,9 @@ impl Store {
         if sections.is_empty() {
             self.categories(ui, t);
         }
+        ui.add_space(between);
+        self.home_feed_classic(ui, t, ctx);
+        ui.add_space(between);
     }
 
     /// The featured carousel (Figma `634:15231`): one game at a time, the
