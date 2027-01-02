@@ -314,6 +314,9 @@ pub enum Command {
     /// Remove a LuaTools-added app from the library: delete its `<appid>.lua`
     /// and manifests (the installed files on disk stay).
     LuaRemove { app_id: AppId },
+    /// Try every enabled LuaTools source for `app_id` and report what each
+    /// answered; nothing is saved.
+    LuaProbe { app_id: AppId },
     /// Download every subscribed Workshop item of an installed game that
     /// is missing or outdated (also done before each launch, like Steam).
     SyncWorkshop { app_id: AppId },
@@ -520,6 +523,7 @@ impl std::fmt::Debug for Command {
             Command::RequestFreeLicense { app_id } => f.debug_struct("RequestFreeLicense").field("app_id", app_id).finish(),
             Command::LuaAdd { app_id } => f.debug_struct("LuaAdd").field("app_id", app_id).finish(),
             Command::LuaRemove { app_id } => f.debug_struct("LuaRemove").field("app_id", app_id).finish(),
+            Command::LuaProbe { app_id } => f.debug_struct("LuaProbe").field("app_id", app_id).finish(),
             Command::SyncWorkshop { app_id } => f.debug_struct("SyncWorkshop").field("app_id", app_id).finish(),
             Command::LoadWorkshopTags { app_id, language } => f.debug_struct("LoadWorkshopTags").field("app_id", app_id).field("language", language).finish(),
             Command::LoadWishlist => f.write_str("LoadWishlist"),
@@ -755,11 +759,14 @@ pub enum Event {
     /// Answer to [`Command::RequestFreeLicense`].
     FreeLicense { app_id: AppId, result: Result<(), String> },
     /// Answer to [`Command::LuaAdd`]: the app is in the library now (an
-    /// [`Event::Apps`] with it follows), or why it couldn't be added.
-    LuaAdd { app_id: AppId, result: Result<(), String> },
+    /// [`Event::Apps`] with it follows), with what the source brought and
+    /// what changed, or why it couldn't be added.
+    LuaAdd { app_id: AppId, result: Result<crate::lua::AddReport, String> },
     /// Answer to [`Command::LuaRemove`]: the Lua files are gone and the app
     /// left the library (an [`Event::Apps`] without it follows).
     LuaRemove { app_id: AppId, result: Result<(), String> },
+    /// Answer to [`Command::LuaProbe`]: what each enabled source answered.
+    LuaProbe { attempts: Vec<crate::lua::Attempt> },
     /// Workshop items were downloaded (or failed) for a game.
     WorkshopSync { app_id: AppId, result: Result<crate::workshop::Report, String> },
     WorkshopTags { app_id: AppId, result: Result<Vec<model::WorkshopTagCategory>, String> },

@@ -1,4 +1,4 @@
-# SteamInRust vs Steam: benchmarks
+# SteamInRust vs Steam: benchmarks (upstream base)
 
 ## Latest release check: SteamInRust 0.21.0 (19 December 2026)
 

@@ -271,7 +271,7 @@ pub(crate) async fn request_code(conn: &Connection, app: AppId, depot: u32, gid:
     }
     // LuaTools: an app the account doesn't own never gets a code from Steam;
     // ask the public providers (20770407, manifestdex, wudrm...).
-    crate::lua::request_code(depot, gid).await.unwrap_or(0)
+    crate::lua::request_code(depot, gid).await.map(|(code, _)| code).unwrap_or(0)
 }
 
 /// Added to a game's `StateFlags` while an update writes into its installed

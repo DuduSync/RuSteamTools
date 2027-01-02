@@ -9,7 +9,7 @@ The built-in themes are made the same way, and these are good to read next
 to this page:
 
 - [`crates/ui/themes/steaminrust/theme.toml`](../crates/ui/themes/steaminrust/theme.toml)
-  is **SteamInRust**, the default. It's written out in full: every other
+  is **the default** (id `steaminrust`). It's written out in full: every other
   theme falls back to its values.
 - [`crates/ui/themes/classic/theme.toml`](../crates/ui/themes/classic/theme.toml)
   is **Classic**, the app's look before the redesign. Aurora, Blue, OLED and
@@ -82,14 +82,13 @@ name = "My Theme"
 author = "Your name"
 version = "1.0.0"          # your theme's own version
 preview = "preview.png"    # optional
-extends = "classic"        # optional: start from a built-in theme
+extends = "client"         # optional: start from a built-in theme
 
 [tokens]
 accent = "#FF7A45"
 ```
 
-`extends` takes a built-in theme's id: `steaminrust` (the default),
-`client`, `classic`, `aurora`, `blue`, `oled` or `daylight`.
+`extends` takes a built-in theme's id: `steaminrust` (the default) or `client`.
 
 A theme written for a newer `format` than the app knows still loads, with a
 warning; fields the app doesn't know are skipped.

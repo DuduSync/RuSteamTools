@@ -69,7 +69,7 @@ Qualquer pagina de jogo na Loja que nao esteja na sua biblioteca ganha o botao *
 
 **Configuracoes > LuaTools** (tambem no menu do avatar, abaixo de Configuracoes) lista cada jogo adicionado via Lua com as contagens de depots e manifests, e duas acoes:
 
-- **Reparar**: baixa o pacote de novo das fontes e faz merge de volta na biblioteca.
+- **Reparar**: baixa o pacote de novo das fontes, mostra o que mudou (lua, manifests novos/atualizados) e faz merge de volta na biblioteca; se os arquivos novos nao carregarem, restaura os antigos (backup em `lua\.backup\<appid>`). Em **Fontes** da mesma tela da pra ver o estado de cada fonte/provedor e testar todas.
 - **Remover**: apaga o `.lua` e os manifests do jogo e tira ele da biblioteca. Os arquivos instalados no disco ficam onde estao.
 
 Como o pipeline funciona:
@@ -332,7 +332,7 @@ Any game page in the Store that isn't in your library gets the **Add via Lua** b
 
 **Settings > LuaTools** (also in the avatar menu, below Settings) lists every game added via Lua with its depot and manifest counts, and two actions:
 
-- **Repair**: fetches the package again from the sources and merges it back into the library.
+- **Repair**: fetches the package again from the sources, shows what changed (lua, new and updated manifests) and merges it back into the library; if the new files fail to load, the old ones are restored (backup in `lua\.backup\<appid>`). The **Sources** block on the same screen shows each source and provider state and can test them all.
 - **Remove**: deletes the game's `.lua` and manifest files and drops it from the library. Installed files on disk stay where they are.
 
 How the pipeline works:

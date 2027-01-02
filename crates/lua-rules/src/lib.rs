@@ -113,6 +113,14 @@ impl AppRules {
         self.manifests.get(&depot).copied()
     }
 
+    /// Every manifest fixed by `setmanifestid(depot, gid [, size])`, sorted by
+    /// depot: `(depot, gid)`.
+    pub fn manifest_ids(&self) -> Vec<(DepotId, u64)> {
+        let mut out: Vec<(DepotId, u64)> = self.manifests.iter().map(|(depot, m)| (*depot, m.gid)).collect();
+        out.sort_unstable();
+        out
+    }
+
     pub fn app_depots(&self, app: AppId) -> Option<&[DepotId]> {
         self.app_depots.get(&app).map(Vec::as_slice)
     }
@@ -382,6 +390,13 @@ mod tests {
     use super::*;
 
     const KEY: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+
+    #[test]
+    fn lists_pinned_manifests() {
+        let mut r = AppRules::new();
+        r.parse("setmanifestid(1091501, \"987654321012345678\") setManifestId(1091502, 42)").unwrap();
+        assert_eq!(r.manifest_ids(), vec![(1091501, 987654321012345678u64), (1091502, 42)]);
+    }
 
     #[test]
     fn parses_the_usual_dsl() {

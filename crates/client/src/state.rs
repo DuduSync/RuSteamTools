@@ -498,7 +498,7 @@ impl State {
             }
             Event::Error(msg) => self.last_error = Some(msg.clone()),
             Event::KeyActivated(_) | Event::WorkshopUnsubscribed { .. } | Event::StoreError(_) | Event::StoreUser(_) | Event::CuratorFollowed { .. } => {}
-            Event::WorkshopResults { .. } | Event::WorkshopSubscribed { .. } | Event::WorkshopSync { .. } | Event::FreeLicense { .. } | Event::LuaAdd { .. } | Event::LuaRemove { .. } => {}
+            Event::WorkshopResults { .. } | Event::WorkshopSubscribed { .. } | Event::WorkshopSync { .. } | Event::FreeLicense { .. } | Event::LuaAdd { .. } | Event::LuaRemove { .. } | Event::LuaProbe { .. } => {}
             Event::Download(d) => {
                 self.set_aside.remove(&d.app_id);
                 self.downloads.insert(d.app_id, d.clone());

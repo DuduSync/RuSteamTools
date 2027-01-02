@@ -15,9 +15,62 @@
 use lua_rules::AppRules;
 use model::OwnedApp;
 use net::Connection;
-use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
+use std::collections::{BTreeSet, HashMap, HashSet};
+use std::path::{Path, PathBuf};
 use std::sync::{OnceLock, RwLock};
+use std::time::{Duration, Instant};
+
+/// What one source or request-code provider answered the last time it was
+/// asked (in this run).
+#[derive(Debug, Clone, Default)]
+pub struct Health {
+    pub ok: bool,
+    pub ms: u64,
+    /// Unix seconds of the attempt.
+    pub at: u64,
+    /// Short reason: "HTTP 404", "3 manifest(s)", "code 123456".
+    pub detail: String,
+}
+
+/// One source's try for a game, in order.
+#[derive(Debug, Clone)]
+pub struct Attempt {
+    pub source: &'static str,
+    pub ok: bool,
+    pub ms: u64,
+    pub detail: String,
+}
+
+/// What changed on disk compared to what was there before.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Change {
+    pub lua_changed: bool,
+    pub added: usize,
+    pub updated: usize,
+    /// Manifests already on disk for this game's depots that the package
+    /// didn't bring (they stay on disk).
+    pub obsolete: usize,
+}
+
+fn unix_now() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+}
+
+fn source_health_map() -> &'static RwLock<HashMap<&'static str, Health>> {
+    static M: OnceLock<RwLock<HashMap<&'static str, Health>>> = OnceLock::new();
+    M.get_or_init(|| RwLock::new(HashMap::new()))
+}
+
+fn code_health_map() -> &'static RwLock<HashMap<&'static str, Health>> {
+    static M: OnceLock<RwLock<HashMap<&'static str, Health>>> = OnceLock::new();
+    M.get_or_init(|| RwLock::new(HashMap::new()))
+}
+
+fn record_health(map: &'static RwLock<HashMap<&'static str, Health>>, name: &'static str, ok: bool, ms: u64, detail: impl Into<String>) {
+    if let Ok(mut m) = map.write() {
+        m.insert(name, Health { ok, ms, at: unix_now(), detail: detail.into() });
+    }
+}
 
 static RULES: OnceLock<RwLock<AppRules>> = OnceLock::new();
 
@@ -146,6 +199,10 @@ pub struct Entry {
     pub depots: usize,
     pub manifests: usize,
     pub has_token: bool,
+    /// Manifests fixed by `setmanifestid` whose file isn't on disk.
+    pub missing_pinned: Vec<(u32, u64)>,
+    /// When the `.lua` file was last changed (unix seconds, 0 if unknown).
+    pub modified: u64,
 }
 
 /// One entry per `<appid>.lua` in the Lua folder (main apps only).
@@ -169,18 +226,22 @@ pub fn entries() -> Vec<Entry> {
         }
         let depots = rules.depot_ids();
         let mut manifests = 0usize;
-        for depot in &depots {
-            let prefix = format!("{depot}_");
-            if let Ok(rd) = std::fs::read_dir(&dir) {
-                for f in rd.flatten() {
-                    let name = f.file_name().to_string_lossy().to_string();
-                    if name.starts_with(&prefix) && name.ends_with(".manifest") {
+        if let Ok(rd) = std::fs::read_dir(&dir) {
+            for f in rd.flatten() {
+                let name = f.file_name().to_string_lossy().to_string();
+                if !name.ends_with(".manifest") {
+                    continue;
+                }
+                if let Some((dep, _)) = name.split_once('_') {
+                    if dep.parse::<u32>().is_ok_and(|d| depots.contains(&d)) {
                         manifests += 1;
                     }
                 }
             }
         }
-        out.push(Entry { app_id, depots: depots.len(), manifests, has_token: rules.access_token(app_id).is_some() });
+        let missing_pinned: Vec<(u32, u64)> = rules.manifest_ids().into_iter().filter(|(d, g)| lua_rules::find_manifest(&dir, *d, *g).is_none()).collect();
+        let modified = std::fs::metadata(&path).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs()).unwrap_or(0);
+        out.push(Entry { app_id, depots: depots.len(), manifests, has_token: rules.access_token(app_id).is_some(), missing_pinned, modified });
     }
     out.sort_by_key(|e| e.app_id);
     out
@@ -361,26 +422,43 @@ const CODE_PROVIDERS: &[(&str, &str, Option<&str>)] = &[
     ("opensteamtool", "https://manifest.opensteamtool.com/{gid}", None),
 ];
 
-/// Manifest request code for `(depot, gid)` from the public providers. `None`
-/// when every provider fails.
-pub async fn request_code(depot: u32, gid: u64) -> Option<u64> {
-    let http = reqwest::Client::builder().timeout(std::time::Duration::from_secs(12)).build().ok()?;
+/// Manifest request code for `(depot, gid)` from the public providers, and the
+/// provider that answered. `None` when every provider fails.
+pub async fn request_code(depot: u32, gid: u64) -> Option<(u64, &'static str)> {
+    let http = reqwest::Client::builder().connect_timeout(Duration::from_secs(4)).timeout(Duration::from_secs(6)).build().ok()?;
+    let ms = |s: Instant| s.elapsed().as_millis() as u64;
     for (name, template, user_agent) in CODE_PROVIDERS {
+        let started = Instant::now();
         let url = template.replace("{depot}", &depot.to_string()).replace("{gid}", &gid.to_string());
         let req = http.get(&url).header("User-Agent", user_agent.unwrap_or("RuSteamTools/0.1"));
-        let Ok(resp) = req.send().await else { continue };
-        if !resp.status().is_success() {
+        let resp = match req.send().await {
+            Ok(r) => r,
+            Err(e) => {
+                record_health(code_health_map(), name, false, ms(started), format!("network: {e}"));
+                continue;
+            }
+        };
+        let status = resp.status();
+        if !status.is_success() {
+            record_health(code_health_map(), name, false, ms(started), format!("HTTP {}", status.as_u16()));
             continue;
         }
-        let Ok(text) = resp.text().await else { continue };
+        let Ok(text) = resp.text().await else {
+            record_health(code_health_map(), name, false, ms(started), "unreadable answer");
+            continue;
+        };
         let t = text.trim();
         let code = serde_json::from_str::<serde_json::Value>(t)
             .ok()
             .and_then(|v| v.get("content").and_then(|c| c.as_str()).and_then(|s| s.trim().parse::<u64>().ok()))
             .or_else(|| t.parse::<u64>().ok());
-        if let Some(code) = code.filter(|c| *c != 0) {
-            tracing::info!("LuaTools: manifest request code for depot {depot} gid {gid} from {name}");
-            return Some(code);
+        match code.filter(|c| *c != 0) {
+            Some(code) => {
+                record_health(code_health_map(), name, true, ms(started), format!("code {code}"));
+                tracing::info!("LuaTools: manifest request code for depot {depot} gid {gid} from {name}");
+                return Some((code, *name));
+            }
+            None => record_health(code_health_map(), name, false, ms(started), "no code"),
         }
     }
     None
@@ -392,115 +470,351 @@ pub struct AddReport {
     pub depots: usize,
     pub manifests: usize,
     pub has_token: bool,
+    pub change: Change,
+    pub attempts: Vec<Attempt>,
+}
+
+fn lua_http() -> Result<reqwest::Client, String> {
+    reqwest::Client::builder()
+        .user_agent("discord(dot)gg/luatools")
+        .connect_timeout(Duration::from_secs(8))
+        .timeout(Duration::from_secs(20))
+        .build()
+        .map_err(|e| e.to_string())
+}
+
+fn source_enabled(src: &Source, keys: &HashMap<String, String>) -> bool {
+    src.default_on || src.key.is_some_and(|k| keys.contains_key(k))
+}
+
+/// A source as the manager page shows it: whether it runs with the keys saved
+/// now, and what it answered last time.
+#[derive(Debug, Clone)]
+pub struct SourceInfo {
+    pub name: &'static str,
+    pub enabled: bool,
+    /// The key it needs, when it needs one.
+    pub needs_key: Option<&'static str>,
+    pub has_key: bool,
+    pub health: Option<Health>,
+}
+
+/// The LuaTools sources in the order they are tried, with their state.
+pub fn sources_info() -> Vec<SourceInfo> {
+    let keys = load_keys();
+    let map = source_health_map().read().ok();
+    SOURCES
+        .iter()
+        .map(|s| {
+            let has_key = s.key.is_none_or(|k| keys.contains_key(k));
+            SourceInfo {
+                name: s.name,
+                enabled: s.default_on || (s.key.is_some() && has_key),
+                needs_key: s.key,
+                has_key,
+                health: map.as_ref().and_then(|m| m.get(s.name).cloned()),
+            }
+        })
+        .collect()
+}
+
+/// One request code provider and what it answered last time.
+#[derive(Debug, Clone)]
+pub struct ProviderInfo {
+    pub name: &'static str,
+    pub health: Option<Health>,
+}
+
+/// The request code providers in the order they are tried, with their state.
+pub fn providers_info() -> Vec<ProviderInfo> {
+    let map = code_health_map().read().ok();
+    CODE_PROVIDERS.iter().map(|(name, _, _)| ProviderInfo { name, health: map.as_ref().and_then(|m| m.get(name).cloned()) }).collect()
+}
+
+/// Try every enabled source for `app_id` without saving anything: what each
+/// answered and how long it took. Records the health the manager page shows.
+pub async fn probe_sources(app_id: u32) -> Vec<Attempt> {
+    let keys = load_keys();
+    let Ok(http) = lua_http() else { return Vec::new() };
+    let ms = |s: Instant| s.elapsed().as_millis() as u64;
+    let mut out = Vec::new();
+    for src in SOURCES {
+        if !source_enabled(src, &keys) {
+            continue;
+        }
+        let Some(url) = build_source_url(src.url, app_id, &keys) else { continue };
+        let started = Instant::now();
+        let outcome: Result<String, String> = async {
+            let resp = http.get(&url).send().await.map_err(|e| format!("network: {e}"))?;
+            if !resp.status().is_success() {
+                return Err(format!("HTTP {}", resp.status().as_u16()));
+            }
+            let bytes = resp.bytes().await.map_err(|e| format!("network: {e}"))?;
+            if !is_zip(&bytes) {
+                return Err("not a zip".to_string());
+            }
+            let fetched = parse_zip(app_id, src.name, &bytes)?;
+            let mut probe = AppRules::new();
+            probe.parse_named(Some(app_id), &fetched.lua)?;
+            if !probe.has_real_depot_key() {
+                return Err("no real depot key".to_string());
+            }
+            Ok(format!("{} manifest(s)", fetched.manifests.len()))
+        }
+        .await;
+        let elapsed = ms(started);
+        let (ok, detail) = match outcome {
+            Ok(d) => (true, d),
+            Err(e) => (false, e),
+        };
+        record_health(source_health_map(), src.name, ok, elapsed, detail.clone());
+        out.push(Attempt { source: src.name, ok, ms: elapsed, detail });
+    }
+    out
 }
 
 /// Fetch a game's LuaTools package (lua + manifests) from the first source that
-/// has it, write it to the Lua folder and reload the rules.
+/// has it, write it to the Lua folder (with backup and rollback on failure)
+/// and reload the rules.
 ///
 /// The files land as `<lua dir>/<appid>.lua` and `<lua dir>/<depot>_<gid>.manifest`,
 /// the exact layout [`merge`] / [`depot_key`] / [`manifest_bytes`] read.
 pub async fn fetch_and_save(app_id: u32) -> Result<AddReport, String> {
     let keys = load_keys();
-    let http = reqwest::Client::builder()
-        .user_agent("discord(dot)gg/luatools")
-        .timeout(std::time::Duration::from_secs(45))
-        .build()
-        .map_err(|e| e.to_string())?;
-    let tmp = lua_dir();
-    let _ = std::fs::create_dir_all(&tmp);
+    let http = lua_http()?;
+    let _ = std::fs::create_dir_all(lua_dir());
+    let ms = |s: Instant| s.elapsed().as_millis() as u64;
     let mut fallback: Option<Fetched> = None;
-    let mut tried: Vec<&'static str> = Vec::new();
-    let mut last_err: Option<String> = None;
+    let mut attempts: Vec<Attempt> = Vec::new();
     for src in SOURCES {
-        if !(src.default_on || src.key.is_some_and(|k| keys.contains_key(k))) {
+        if !source_enabled(src, &keys) {
             continue;
         }
         let Some(url) = build_source_url(src.url, app_id, &keys) else { continue };
-        tried.push(src.name);
-        let resp = match http.get(&url).send().await {
-            Ok(r) => r,
+        let started = Instant::now();
+        let outcome: Result<Fetched, String> = async {
+            let resp = http.get(&url).send().await.map_err(|e| format!("network: {e}"))?;
+            if !resp.status().is_success() {
+                return Err(format!("HTTP {}", resp.status().as_u16()));
+            }
+            let bytes = resp.bytes().await.map_err(|e| format!("network: {e}"))?;
+            if !is_zip(&bytes) {
+                return Err("not a zip".to_string());
+            }
+            let fetched = parse_zip(app_id, src.name, &bytes)?;
+            // Check the package is real: parse it and require a depot key that
+            // isn't all zeros (all-zero = placeholder for "no manifest here").
+            let mut probe = AppRules::new();
+            probe.parse_named(Some(app_id), &fetched.lua)?;
+            if !probe.has_real_depot_key() {
+                // Keys can also come from a key.vdf (Steamtools.games), not ported yet.
+                return Err("no real depot key".to_string());
+            }
+            Ok(fetched)
+        }
+        .await;
+        let elapsed = ms(started);
+        match outcome {
+            Ok(fetched) if fetched.manifests.is_empty() => {
+                let detail = "keys only (no manifests)".to_string();
+                record_health(source_health_map(), src.name, true, elapsed, detail.clone());
+                attempts.push(Attempt { source: src.name, ok: true, ms: elapsed, detail });
+                tracing::info!("LuaTools: '{}' has keys but no .manifest blobs; keeping as fallback", src.name);
+                if fallback.is_none() {
+                    fallback = Some(fetched);
+                }
+            }
+            Ok(fetched) => {
+                let detail = format!("{} manifest(s)", fetched.manifests.len());
+                record_health(source_health_map(), src.name, true, elapsed, detail.clone());
+                attempts.push(Attempt { source: src.name, ok: true, ms: elapsed, detail });
+                return save_fetched(app_id, fetched, attempts);
+            }
             Err(e) => {
-                last_err = Some(format!("{}: {e}", src.name));
-                continue;
+                record_health(source_health_map(), src.name, false, elapsed, e.clone());
+                attempts.push(Attempt { source: src.name, ok: false, ms: elapsed, detail: e });
             }
-        };
-        if !resp.status().is_success() {
-            last_err = Some(format!("{}: HTTP {}", src.name, resp.status().as_u16()));
-            continue;
         }
-        let bytes = match resp.bytes().await {
-            Ok(b) => b,
-            Err(e) => {
-                last_err = Some(format!("{}: {e}", src.name));
-                continue;
-            }
-        };
-        if !is_zip(&bytes) {
-            last_err = Some(format!("{}: not a zip", src.name));
-            continue;
-        }
-        let fetched = match parse_zip(app_id, src.name, &bytes) {
-            Ok(f) => f,
-            Err(e) => {
-                last_err = Some(format!("{}: {e}", src.name));
-                continue;
-            }
-        };
-        // Check the package is real: parse it and require a depot key that
-        // isn't all zeros (all-zero = placeholder for "no manifest here").
-        let mut probe = AppRules::new();
-        if let Err(e) = probe.parse_named(Some(app_id), &fetched.lua) {
-            last_err = Some(format!("{}: {e}", src.name));
-            continue;
-        }
-        if !probe.has_real_depot_key() {
-            // Keys can also come from a key.vdf (Steamtools.games), not ported yet.
-            last_err = Some(format!("{}: no real depot key", src.name));
-            continue;
-        }
-        if fetched.manifests.is_empty() {
-            tracing::info!("LuaTools: '{}' has keys but no .manifest blobs; keeping as fallback", src.name);
-            if fallback.is_none() {
-                fallback = Some(fetched);
-            }
-            continue;
-        }
-        return save_fetched(app_id, fetched, probe);
     }
     if let Some(fetched) = fallback {
         let mut probe = AppRules::new();
         if probe.parse_named(Some(app_id), &fetched.lua).is_ok() {
-            return save_fetched(app_id, fetched, probe);
+            return save_fetched(app_id, fetched, attempts);
         }
     }
+    let tried: Vec<&str> = attempts.iter().map(|a| a.source).collect();
+    let last = attempts.last().map(|a| format!("{}: {}", a.source, a.detail)).unwrap_or_default();
     Err(format!(
         "no LuaTools source returned a manifest for {app_id} (tried: {}). {}",
         if tried.is_empty() { "none enabled".to_string() } else { tried.join(", ") },
-        last_err.unwrap_or_default()
+        last
     ))
 }
 
-fn save_fetched(app_id: u32, fetched: Fetched, rules: AppRules) -> Result<AddReport, String> {
+/// Compare the package with what is on disk now, before writing.
+fn classify_change(dir: &Path, app_id: u32, lua: &str, manifests: &[(String, Vec<u8>)], depots: &BTreeSet<u32>) -> Change {
+    let mut c = Change::default();
+    c.lua_changed = std::fs::read(dir.join(format!("{app_id}.lua"))).map(|old| old != lua.as_bytes()).unwrap_or(true);
+    for (name, data) in manifests {
+        match std::fs::read(dir.join(name)) {
+            Ok(old) if old == *data => {}
+            Ok(_) => c.updated += 1,
+            Err(_) => c.added += 1,
+        }
+    }
+    if let Ok(rd) = std::fs::read_dir(dir) {
+        for f in rd.flatten() {
+            let name = f.file_name().to_string_lossy().to_string();
+            if !name.ends_with(".manifest") || manifests.iter().any(|(n, _)| *n == name) {
+                continue;
+            }
+            if let Some((dep, _)) = name.split_once('_') {
+                if dep.parse::<u32>().is_ok_and(|d| depots.contains(&d)) {
+                    c.obsolete += 1;
+                }
+            }
+        }
+    }
+    c
+}
+
+/// Write `files` (`name`, bytes) into `dir` (temp file then rename), remembering
+/// what was there before so [`restore_files`] can undo it. On a write error,
+/// undoes what it already did.
+fn write_files(dir: &Path, files: &[(String, Vec<u8>)]) -> Result<Vec<(String, Option<Vec<u8>>)>, String> {
+    let mut originals: Vec<(String, Option<Vec<u8>>)> = Vec::with_capacity(files.len());
+    for (name, data) in files {
+        let path = dir.join(name);
+        let old = std::fs::read(&path).ok();
+        let tmp = dir.join(format!("{name}.tmp"));
+        let res = std::fs::write(&tmp, data).and_then(|_| std::fs::rename(&tmp, &path));
+        if let Err(e) = res {
+            let _ = std::fs::remove_file(&tmp);
+            let _ = restore_files(dir, &originals);
+            return Err(format!("{}: {e}", path.display()));
+        }
+        originals.push((name.clone(), old));
+    }
+    Ok(originals)
+}
+
+/// Put back (or remove, when there was nothing) the files [`write_files`] touched.
+fn restore_files(dir: &Path, originals: &[(String, Option<Vec<u8>>)]) -> Result<(), String> {
+    for (name, old) in originals {
+        let path = dir.join(name);
+        match old {
+            Some(bytes) => std::fs::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))?,
+            None => {
+                let _ = std::fs::remove_file(&path);
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Keep a copy of the files a repair is about to replace: `lua/.backup/<appid>/`.
+fn keep_backup(dir: &Path, app_id: u32, names: &[String]) {
+    let backup = dir.join(".backup").join(app_id.to_string());
+    let _ = std::fs::remove_dir_all(&backup);
+    for name in names {
+        if let Ok(bytes) = std::fs::read(dir.join(name)) {
+            if std::fs::create_dir_all(&backup).is_ok() {
+                let _ = std::fs::write(backup.join(name), bytes);
+            }
+        }
+    }
+}
+
+fn save_fetched(app_id: u32, fetched: Fetched, attempts: Vec<Attempt>) -> Result<AddReport, String> {
     let dir = lua_dir();
     std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    std::fs::write(dir.join(format!("{app_id}.lua")), &fetched.lua).map_err(|e| e.to_string())?;
-    let mut written = 0;
+    let mut probe = AppRules::new();
+    probe.parse_named(Some(app_id), &fetched.lua)?;
+    let depots = probe.depot_ids();
+    let lua_name = format!("{app_id}.lua");
+    let change = classify_change(&dir, app_id, &fetched.lua, &fetched.manifests, &depots);
+    let mut files: Vec<(String, Vec<u8>)> = vec![(lua_name.clone(), fetched.lua.clone().into_bytes())];
+    let mut backed: Vec<String> = vec![lua_name.clone()];
     for (name, data) in &fetched.manifests {
         if !name.ends_with(".manifest") || name.contains(['/', '\\', ':']) {
             continue;
         }
-        if std::fs::write(dir.join(name), data).is_ok() {
-            written += 1;
-        }
+        files.push((name.clone(), data.clone()));
+        backed.push(name.clone());
     }
+    // A copy of what is about to be replaced stays in `.backup/<appid>/`.
+    keep_backup(&dir, app_id, &backed);
+    let originals = write_files(&dir, &files)?;
     let report = reload();
-    if report.files == 0 && !report.errors.is_empty() {
-        return Err(report.errors.join("; "));
+    if report.errors.iter().any(|e| e.contains(&lua_name)) || (report.files == 0 && !report.errors.is_empty()) {
+        // The new files didn't load: put the old ones back and reload them.
+        let _ = restore_files(&dir, &originals);
+        let _ = reload();
+        let why = if report.errors.is_empty() { "the package didn't load".to_string() } else { report.errors.join("; ") };
+        return Err(format!("the new LuaTools files didn't load; the old ones were restored: {why}"));
     }
-    let depots = rules.depot_count();
-    let has_token = rules.access_token(app_id).is_some();
-    tracing::info!("LuaTools: {app_id} from '{}': {depots} depot(s), {written} manifest(s), token={has_token}", fetched.source);
-    Ok(AddReport { source: fetched.source, depots, manifests: written, has_token })
+    let depots_count = probe.depot_count();
+    let has_token = probe.access_token(app_id).is_some();
+    let manifests = backed.len().saturating_sub(1);
+    tracing::info!(
+        "LuaTools: {app_id} from '{}': {depots_count} depot(s), {manifests} manifest(s), token={has_token}, lua_changed={}, +{} ~{}",
+        fetched.source,
+        change.lua_changed,
+        change.added,
+        change.updated
+    );
+    Ok(AddReport { source: fetched.source, depots: depots_count, manifests, has_token, change, attempts })
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
 
+    fn tmp(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("rusteamtools-lua-test-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn change_says_what_is_new_and_updated() {
+        let dir = tmp("change");
+        std::fs::write(dir.join("100.lua"), b"addappid(100)").unwrap();
+        std::fs::write(dir.join("200_1.manifest"), b"old").unwrap();
+        std::fs::write(dir.join("200_9.manifest"), b"stale").unwrap();
+        let manifests = vec![("200_2.manifest".to_string(), b"new".to_vec()), ("200_1.manifest".to_string(), b"newer".to_vec())];
+        let depots: BTreeSet<u32> = [200, 201].into_iter().collect();
+        let c = classify_change(&dir, 100, "addappid(100) addtoken(100, \"1\")", &manifests, &depots);
+        assert!(c.lua_changed);
+        assert_eq!((c.added, c.updated, c.obsolete), (1, 1, 1));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn restore_puts_the_old_files_back() {
+        let dir = tmp("restore");
+        std::fs::write(dir.join("100.lua"), b"old lua").unwrap();
+        let files = vec![("100.lua".to_string(), b"new lua".to_vec()), ("200_2.manifest".to_string(), b"manifest".to_vec())];
+        let originals = write_files(&dir, &files).unwrap();
+        assert_eq!(std::fs::read(dir.join("100.lua")).unwrap(), b"new lua".to_vec());
+        assert_eq!(std::fs::read(dir.join("200_2.manifest")).unwrap(), b"manifest".to_vec());
+        restore_files(&dir, &originals).unwrap();
+        assert_eq!(std::fs::read(dir.join("100.lua")).unwrap(), b"old lua".to_vec());
+        assert!(!dir.join("200_2.manifest").exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_failed_write_leaves_the_old_files_alone() {
+        let dir = tmp("failed");
+        std::fs::write(dir.join("100.lua"), b"old lua").unwrap();
+        // A directory where a manifest file should go makes the second write fail.
+        std::fs::create_dir_all(dir.join("200_2.manifest")).unwrap();
+        let files = vec![("100.lua".to_string(), b"new lua".to_vec()), ("200_2.manifest".to_string(), b"manifest".to_vec())];
+        assert!(write_files(&dir, &files).is_err());
+        assert_eq!(std::fs::read(dir.join("100.lua")).unwrap(), b"old lua".to_vec());
+        assert!(!dir.join("100.lua.tmp").exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

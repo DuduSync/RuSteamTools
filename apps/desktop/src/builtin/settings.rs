@@ -141,6 +141,8 @@ pub struct Settings {
     reveal_account: bool,
     /// Firmware check/update state for Valve controllers (#249).
     controller_fw: crate::controller_fw::SharedState,
+    /// A "Test sources" run is in flight.
+    lua_testing: bool,
 }
 
 impl Settings {
@@ -157,6 +159,7 @@ impl Settings {
             user_themes: None,
             reveal_account: false,
             controller_fw: crate::controller_fw::new_state(),
+            lua_testing: false,
         }
     }
 }
@@ -215,6 +218,9 @@ impl Extension for Settings {
                 Ok(()) => ctx.toast(t!("Removed via LuaTools.")),
                 Err(e) => ctx.toast(i18n::tr_dyn(e).to_string()),
             }
+        }
+        if let client::Event::LuaProbe { .. } = event {
+            self.lua_testing = false;
         }
     }
 
@@ -287,6 +293,7 @@ impl Extension for Settings {
                         ui.label(w::body_m(&t, t!("Games added via LuaTools (not owned on Steam). Remove one here, or repair it to fetch its files again."), t.text_dim));
                         ui.add_space(t.spacing.md);
                         let entries = client::lua::entries();
+                        let probe_id = entries.first().map(|e| e.app_id).unwrap_or(504230);
                         if entries.is_empty() {
                             ui.label(w::body_m(&t, t!("No games added via LuaTools."), t.text_dim));
                         }
@@ -297,6 +304,9 @@ impl Extension for Settings {
                                     ui.label(w::body_l(&t, name, t.text));
                                     let sub = t!("{n} depot(s) · {m} manifest(s)", n = e.depots, m = e.manifests);
                                     ui.label(w::body_m(&t, format!("#{} · {}", e.app_id, sub), t.text_dim));
+                                    if !e.missing_pinned.is_empty() {
+                                        ui.label(w::body_m(&t, t!("{n} pinned manifest(s) missing on disk", n = e.missing_pinned.len()), t.accent));
+                                    }
                                 });
                                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                                     if w::button(ui, &t, None, t!("Remove"), w::Kind::Secondary, w::Size::Md).clicked() {
@@ -308,6 +318,39 @@ impl Extension for Settings {
                                 });
                             });
                             ui.add_space(t.spacing.sm);
+                        }
+                        ui.add_space(t.spacing.md);
+                        ui.label(w::body_l(&t, t!("Sources"), t.text));
+                        ui.label(w::body_m(&t, t!("Sources are tried in order; some need an API key in keys.json."), t.text_dim));
+                        ui.add_space(t.spacing.xs);
+                        for s in client::lua::sources_info() {
+                            let (state, color) = match (&s.health, s.enabled) {
+                                (Some(h), _) if h.ok => (t!("last check: {detail} ({ms} ms)", detail = h.detail, ms = h.ms), t.play),
+                                (Some(h), _) => (t!("failed: {detail} ({ms} ms)", detail = h.detail, ms = h.ms), t.accent),
+                                (None, true) => (t!("not checked yet").to_string(), t.text_dim),
+                                (None, false) => (t!("disabled: needs key {key}", key = s.needs_key.unwrap_or("")), t.text_dim),
+                            };
+                            ui.horizontal(|ui| {
+                                ui.label(w::body_m(&t, s.name, t.text));
+                                ui.label(w::body_m(&t, format!("· {state}"), color));
+                            });
+                        }
+                        if w::button(ui, &t, Some(icons::REFRESH), t!("Test sources"), w::Kind::Secondary, w::Size::Sm).clicked() && !self.lua_testing {
+                            self.lua_testing = true;
+                            ctx.send(Command::LuaProbe { app_id: probe_id });
+                        }
+                        ui.add_space(t.spacing.md);
+                        ui.label(w::body_l(&t, t!("Request code providers"), t.text));
+                        for p in client::lua::providers_info() {
+                            let (state, color) = match &p.health {
+                                Some(h) if h.ok => (t!("last check: {detail} ({ms} ms)", detail = h.detail, ms = h.ms), t.play),
+                                Some(h) => (t!("failed: {detail} ({ms} ms)", detail = h.detail, ms = h.ms), t.accent),
+                                None => (t!("not used yet").to_string(), t.text_dim),
+                            };
+                            ui.horizontal(|ui| {
+                                ui.label(w::body_m(&t, p.name, t.text));
+                                ui.label(w::body_m(&t, format!("· {state}"), color));
+                            });
                         }
                     }),
                     Section::Interface => interface(ui, &t, ctx, &self.flags, &mut self.handler),

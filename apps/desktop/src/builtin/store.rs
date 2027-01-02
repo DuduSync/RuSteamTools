@@ -665,7 +665,22 @@ impl Extension for Store {
                 self.lua_pending = None;
             }
             match result {
-                Ok(()) => ctx.toast(t!("Added via LuaTools. Install it from your library.")),
+                Ok(r) => {
+                    let mut msg = t!(
+                        "LuaTools: {source} · {depots} depot(s), {manifests} manifest(s) · new: {added}, updated: {updated}",
+                        source = r.source,
+                        depots = r.depots,
+                        manifests = r.manifests,
+                        added = r.change.added,
+                        updated = r.change.updated
+                    )
+                    .to_string();
+                    if r.change.lua_changed {
+                        msg.push_str(" · ");
+                        msg.push_str(t!("LuaTools: lua updated"));
+                    }
+                    ctx.toast(msg);
+                }
                 Err(e) => ctx.toast(i18n::tr_dyn(e).to_string()),
             }
         }

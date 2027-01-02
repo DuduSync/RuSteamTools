@@ -1575,7 +1575,7 @@ async fn online(
                                 tracing::info!("LuaTools: {app_id} from {} ({} depot(s), {} manifest(s))", r.source, r.depots, r.manifests);
                                 let merged = crate::lua::merge(&conn, current).await;
                                 let _ = apps_tx.send(merged);
-                                Ok(())
+                                Ok(r)
                             }
                             Err(e) => Err(e),
                         };
@@ -1591,6 +1591,13 @@ async fn online(
                         sink(Event::Apps(list));
                     });
                     sink(Event::LuaRemove { app_id, result });
+                }
+                Some(Command::LuaProbe { app_id }) => {
+                    let sink = sink.clone();
+                    tokio::spawn(async move {
+                        let attempts = crate::lua::probe_sources(app_id).await;
+                        sink(Event::LuaProbe { attempts });
+                    });
                 }
                 Some(Command::CartRemove { line_item_id }) => st.cart_remove(line_item_id, sink),
                 Some(Command::Screenshots(req)) => {
