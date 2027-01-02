@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.1.4](https://github.com/DuduSync/RuSteamTools/compare/v0.1.3...v0.1.4) (2027-01-02)
+
+
+### New
+
+* LuaTools: Settings > LuaTools now shows each source and each request code provider with its last answer and time, and "Test sources" tries every enabled source without saving anything
+* LuaTools: repair shows what changed (lua file, new and updated manifests) and keeps a copy in `lua/.backup/<appid>/`; if writing or loading the new files fails, the old ones are restored
+
+
+### Fixes
+
+* LuaTools: each source has its own timeout (no 45 s wait for one dead source), and each request code provider 6 s
+* Docs: parity.md has a LuaTools section and is updated to 0.1.4; benchmarks note the upstream base; themes.md lists only the built-in themes
+
 ## [0.1.3](https://github.com/DuduSync/RuSteamTools/compare/v0.1.2...v0.1.3) (2026-12-31)
 
 
