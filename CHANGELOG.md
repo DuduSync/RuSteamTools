@@ -1,0 +1,603 @@
+# Changelog
+
+## [0.1.3](https://github.com/DuduSync/RuSteamTools/compare/v0.1.2...v0.1.3) (2026-12-31)
+
+
+### New
+
+* README: download counters (total and latest release), views, stars and forks, and tags for Rust, Steam, LuaTools, egui, Windows and the license
+* README: every screenshot is now from RuSteamTools itself, in Brazilian Portuguese (docs/media/pt) and English (docs/media/en), with Big Picture as a PNG; the old Russian readme and media were removed
+
+
+### Fixes
+
+* Store: `section:*` links open the full filtered All Products page in the Steam-like layout, and empty shelves in the front page feed are skipped
+
+## [0.1.2](https://github.com/DuduSync/RuSteamTools/compare/v0.1.1...v0.1.2) (2026-12-31)
+
+
+### New
+
+* Store: the front page keeps loading shelves as you scroll, in both the Steam-like layout and the default one: Top Sellers, Specials, New Releases, Coming Soon, Top Rated, Steam Deck Verified, Co-op, Multiplayer, genres and more, built from Steam's own search filters; each shelf has "See more" to its full search
+* Store (Steam-like layout): Top Sellers, Specials, New Releases, Coming Soon and Demos open the full All Products page with filters and endless scroll; the front page's "Browse more" and "See more" links go there too
+
+
+### Fixes
+
+* Store search: every active filter shows as a removable label above the results, not only tags
+* Translations: the two new store strings are in all 8 languages (Turkish included)
+
+## [0.1.1](https://github.com/DuduSync/RuSteamTools/compare/v0.1.0...v0.1.1) (2026-12-31)
+
+
+### Fixes
+
+* updater: when the GitHub API fails (403 rate limit on shared networks), check the github.com releases page redirect instead and build the asset URLs from the tag
+## [0.30.1](https://github.com/madonchik123/SteamInRust/compare/v0.30.0...v0.30.1) (2026-12-31)
+
+
+### Fixes
+
+* resolve issues [#353](https://github.com/madonchik123/SteamInRust/issues/353), [#354](https://github.com/madonchik123/SteamInRust/issues/354), [#358](https://github.com/madonchik123/SteamInRust/issues/358), [#359](https://github.com/madonchik123/SteamInRust/issues/359), and [#360](https://github.com/madonchik123/SteamInRust/issues/360) ([#362](https://github.com/madonchik123/SteamInRust/issues/362)) ([b272e19](https://github.com/madonchik123/SteamInRust/commit/b272e19b911b7637712fe8d43c6ce29953fe84e0))
+
+## [0.30.0](https://github.com/madonchik123/SteamInRust/compare/v0.29.1...v0.30.0) (2026-12-30)
+
+
+### New
+
+* "Check for updates" in the logo menu checks right away and shows the release notes ([#350](https://github.com/madonchik123/SteamInRust/issues/350)) ([1c6b338](https://github.com/madonchik123/SteamInRust/commit/1c6b338d61f570964509cff44788302a6ec822fe))
+* Steam Family preferred copy selector ([#322](https://github.com/madonchik123/SteamInRust/issues/322)) and overlay/link routing ([#323](https://github.com/madonchik123/SteamInRust/issues/323)) ([#349](https://github.com/madonchik123/SteamInRust/issues/349)) ([6314662](https://github.com/madonchik123/SteamInRust/commit/63146629f0fda04ac6d95f6d4aca1132a690d4ef))
+
+
+### Fixes
+
+* pictures in store descriptions show where the developer put them, and middle-click scrolling stops at the page's ends ([#352](https://github.com/madonchik123/SteamInRust/issues/352)) ([7b1f83c](https://github.com/madonchik123/SteamInRust/commit/7b1f83c6220265d8b32f39ec2ccb282156f015d4))
+
+
+### Faster
+
+* speed up downloads and disk writes via cached handles and CDN striping ([#355](https://github.com/madonchik123/SteamInRust/issues/355)) ([#356](https://github.com/madonchik123/SteamInRust/issues/356)) ([e22debf](https://github.com/madonchik123/SteamInRust/commit/e22debfca22c7e79bc4776be54b5908a315de2f2))
+
+## [0.29.1](https://github.com/madonchik123/SteamInRust/compare/v0.29.0...v0.29.1) (2026-12-30)
+
+
+### Fixes
+
+* installed benchmarks, betas and demos show their covers ([#348](https://github.com/madonchik123/SteamInRust/issues/348)) ([2c5e8c8](https://github.com/madonchik123/SteamInRust/commit/2c5e8c8f591aadeeb3731d65afad65ea4f561a5a))
+* moving between header sections no longer leaves the old menu open ([#340](https://github.com/madonchik123/SteamInRust/issues/340)) ([62cc3e3](https://github.com/madonchik123/SteamInRust/commit/62cc3e31e87523d6257f2d8cea8c32a0f957e936))
+* pictures and clips in store descriptions show again ([#336](https://github.com/madonchik123/SteamInRust/issues/336)) ([4cab020](https://github.com/madonchik123/SteamInRust/commit/4cab02068bb723f1c51c5b0bbbb2e9c1f3a59659))
+* removing an account cancels its sign-in at Steam, and errors no longer show tokens ([#339](https://github.com/madonchik123/SteamInRust/issues/339)) ([124f986](https://github.com/madonchik123/SteamInRust/commit/124f986ce55067a2e9b8219d0ed1748b087b103f))
+* resolve issues [#304](https://github.com/madonchik123/SteamInRust/issues/304), [#333](https://github.com/madonchik123/SteamInRust/issues/333), [#335](https://github.com/madonchik123/SteamInRust/issues/335), [#338](https://github.com/madonchik123/SteamInRust/issues/338), [#341](https://github.com/madonchik123/SteamInRust/issues/341), [#342](https://github.com/madonchik123/SteamInRust/issues/342), and [#343](https://github.com/madonchik123/SteamInRust/issues/343) ([#347](https://github.com/madonchik123/SteamInRust/issues/347)) ([5b17963](https://github.com/madonchik123/SteamInRust/commit/5b1796341059efbf883adcd7057d69e20a238763))
+* skip unowned auto-updates and clarify missing-library errors ([#346](https://github.com/madonchik123/SteamInRust/issues/346)) ([76d3351](https://github.com/madonchik123/SteamInRust/commit/76d335147178c7277a8fe27cfce6b97a0ee96313))
+
+## [0.29.0](https://github.com/madonchik123/SteamInRust/compare/v0.28.1...v0.29.0) (2026-12-28)
+
+
+### New
+
+* add storage sorting, shared game filters, temporary speed limits and settings search ([#327](https://github.com/madonchik123/SteamInRust/issues/327)) ([a461248](https://github.com/madonchik123/SteamInRust/commit/a4612486e109c2ea04498c031cb68e66f6991d58))
+* download and disk write speeds show at any window size ([#330](https://github.com/madonchik123/SteamInRust/issues/330)) ([94147b8](https://github.com/madonchik123/SteamInRust/commit/94147b8830bf323a4a06139e67b037e3321ed1a8))
+* drag the header's sections (Store, Library, Community, …) into any order ([#331](https://github.com/madonchik123/SteamInRust/issues/331)) ([26c96ad](https://github.com/madonchik123/SteamInRust/commit/26c96adb6f841a907f78c49be5d306fe6cc345f3))
+* drag whole cards in your wishlist like Steam, and clicking a game opens its store page again ([#320](https://github.com/madonchik123/SteamInRust/issues/320)) ([f60c89a](https://github.com/madonchik123/SteamInRust/commit/f60c89af0d4f9f8e4cd25ff92306e1cf0cda082c))
+* games show under Ready to play as soon as they start downloading ([#329](https://github.com/madonchik123/SteamInRust/issues/329)) ([b1a945c](https://github.com/madonchik123/SteamInRust/commit/b1a945cbbb0a2d09c8b8d3f668435e3abcc45477))
+
+
+### Fixes
+
+* a short network delay no longer cuts holes in voice chat ([#334](https://github.com/madonchik123/SteamInRust/issues/334)) ([8041f62](https://github.com/madonchik123/SteamInRust/commit/8041f626e56a0af322cc5914b0d2ca4bbaaad751))
+* dropdown menu alignment and profile items ([#317](https://github.com/madonchik123/SteamInRust/issues/317)), dock chat on right option ([#316](https://github.com/madonchik123/SteamInRust/issues/316)) ([#319](https://github.com/madonchik123/SteamInRust/issues/319)) ([a97496d](https://github.com/madonchik123/SteamInRust/commit/a97496d0cfb40271aa6e567d38274665c7e57bea))
+* games started by a launcher of the other bitness find your Steam login ([#325](https://github.com/madonchik123/SteamInRust/issues/325)) ([#328](https://github.com/madonchik123/SteamInRust/issues/328)) ([c51843e](https://github.com/madonchik123/SteamInRust/commit/c51843e27c2108ae31dd0a33ddc83600da5e8f65))
+* resolve issues [#321](https://github.com/madonchik123/SteamInRust/issues/321), [#323](https://github.com/madonchik123/SteamInRust/issues/323), and [#326](https://github.com/madonchik123/SteamInRust/issues/326) across images, dialogs, overlay, tray, and StopGame ([#332](https://github.com/madonchik123/SteamInRust/issues/332)) ([df971d8](https://github.com/madonchik123/SteamInRust/commit/df971d8cfe4e13c96d1544a601d2d7cbfd04519d))
+
+## [0.28.1](https://github.com/madonchik123/SteamInRust/compare/v0.28.0...v0.28.1) (2026-12-27)
+
+
+### Fixes
+
+* page click/cursor flicker ([#312](https://github.com/madonchik123/SteamInRust/issues/312), [#313](https://github.com/madonchik123/SteamInRust/issues/313)), comment HTML stripping ([#312](https://github.com/madonchik123/SteamInRust/issues/312)), installer quit loop ([#311](https://github.com/madonchik123/SteamInRust/issues/311)), and drag perf ([#314](https://github.com/madonchik123/SteamInRust/issues/314)) ([5b47aa4](https://github.com/madonchik123/SteamInRust/commit/5b47aa4c2d2cfd0282ba48ae42cf6b69b4c321bd))
+
+
+### Faster
+
+* speed up sorting and browsing large game libraries ([#309](https://github.com/madonchik123/SteamInRust/issues/309)) ([9ce423c](https://github.com/madonchik123/SteamInRust/commit/9ce423c3c7cb6a247176d8ed430b64000e7d74fd))
+
+## [0.28.0](https://github.com/madonchik123/SteamInRust/compare/v0.27.0...v0.28.0) (2026-12-27)
+
+
+### New
+
+* unread friends section, clear notifications, featured news card, family copies, and Big Picture overlay ([#293](https://github.com/madonchik123/SteamInRust/issues/293)) ([0185722](https://github.com/madonchik123/SteamInRust/commit/0185722d1e18bd4b4cd3bedba2fe5b0b47ed4d11))
+* updates change games in place, and a store search page, menus and scrolling like the official client ([#292](https://github.com/madonchik123/SteamInRust/issues/292)) ([3b6bed0](https://github.com/madonchik123/SteamInRust/commit/3b6bed0c1ab0a513fd91e713a0e55b62b909670b))
+
+
+### Fixes
+
+* PR [#292](https://github.com/madonchik123/SteamInRust/issues/292) edge cases, deferred Friends viewport, autoscroll, store page polish, overlay alt-tab, and Turkish translation ([#308](https://github.com/madonchik123/SteamInRust/issues/308)) ([f971a1b](https://github.com/madonchik123/SteamInRust/commit/f971a1b2b883e3c4552e9ad8aea5f036e0a798d8))
+* use theme tokens for Big Picture overlay radii and backdrop ([#295](https://github.com/madonchik123/SteamInRust/issues/295)) ([5bca4d3](https://github.com/madonchik123/SteamInRust/commit/5bca4d3a4753baeb46046e377c9012b126103128))
+
+## [0.27.0](https://github.com/madonchik123/SteamInRust/compare/v0.26.0...v0.27.0) (2026-12-26)
+
+
+### New
+
+* a layout like the official Steam client, switchable for each area in Settings ([#280](https://github.com/madonchik123/SteamInRust/issues/280)) ([e5dcce8](https://github.com/madonchik123/SteamInRust/commit/e5dcce8ff4115a2d8be785a46df50347d60b936d))
+
+
+### Fixes
+
+* games no longer say Steam isn't running when an elevated program started SteamInRust ([#290](https://github.com/madonchik123/SteamInRust/issues/290)) ([fdf995a](https://github.com/madonchik123/SteamInRust/commit/fdf995a94a1277bd6e7ba63d373791b288950f27))
+* games only get Steam Input when Steam would turn it on, and the Steam Input setting in Properties works ([#291](https://github.com/madonchik123/SteamInRust/issues/291)) ([c05928d](https://github.com/madonchik123/SteamInRust/commit/c05928da81d4018171d3d282ce696a9be4928e28))
+* honor Windows system HTTP proxy ([#285](https://github.com/madonchik123/SteamInRust/issues/285)) and prefer :443 CM servers ([#286](https://github.com/madonchik123/SteamInRust/issues/286)) ([#287](https://github.com/madonchik123/SteamInRust/issues/287)) ([5e79a7b](https://github.com/madonchik123/SteamInRust/commit/5e79a7bc8277577271708a34278e4b8f167956bd))
+* keep Friends viewport alive hidden so Tray &gt; Friends leaves main window hidden ([#288](https://github.com/madonchik123/SteamInRust/issues/288)) ([#289](https://github.com/madonchik123/SteamInRust/issues/289)) ([c7ffa73](https://github.com/madonchik123/SteamInRust/commit/c7ffa73c7faa6c9d3923d6a0d5607b93bb13ed0d))
+* translate missing tr_dyn strings, keep only steaminrust/client themes, fix news card overlap ([#282](https://github.com/madonchik123/SteamInRust/issues/282)) ([0d20610](https://github.com/madonchik123/SteamInRust/commit/0d2061090d99a61d97d78e4ccf6a89ab32a0ffc8))
+
+## [0.26.0](https://github.com/madonchik123/SteamInRust/compare/v0.25.0...v0.26.0) (2026-12-26)
+
+
+### New
+
+* game pages show friends who play, played, own or want the game, also in Big Picture ([#278](https://github.com/madonchik123/SteamInRust/issues/278)) ([cd868f4](https://github.com/madonchik123/SteamInRust/commit/cd868f450dc2b91f3e2dd65e107375d8cc12a5e8))
+
+
+### Fixes
+
+* your chosen status (Online, Away, Busy, Invisible, Offline) is kept across restarts ([#277](https://github.com/madonchik123/SteamInRust/issues/277)) ([7ca3df6](https://github.com/madonchik123/SteamInRust/commit/7ca3df6511d1a8847fd89bcf62f85194544c3cd4))
+
+## [0.25.0](https://github.com/madonchik123/SteamInRust/compare/v0.24.1...v0.25.0) (2026-12-25)
+
+
+### New
+
+* expand Steam Community features and download management ([#263](https://github.com/madonchik123/SteamInRust/issues/263)) ([906821a](https://github.com/madonchik123/SteamInRust/commit/906821a2e1f3563c76e1d97d4b739af822d5cf69))
+* fix [#266](https://github.com/madonchik123/SteamInRust/issues/266) [#264](https://github.com/madonchik123/SteamInRust/issues/264) [#270](https://github.com/madonchik123/SteamInRust/issues/270) [#239](https://github.com/madonchik123/SteamInRust/issues/239), add [#265](https://github.com/madonchik123/SteamInRust/issues/265) [#268](https://github.com/madonchik123/SteamInRust/issues/268), and Plugin API v2 ([#274](https://github.com/madonchik123/SteamInRust/issues/274)) ([7e356d2](https://github.com/madonchik123/SteamInRust/commit/7e356d24051a5fbc1dcab6ff9151d7aa31480373))
+* library filters, Recent games and Ready to play are kept across restarts ([#273](https://github.com/madonchik123/SteamInRust/issues/273)) ([60bb498](https://github.com/madonchik123/SteamInRust/commit/60bb498bdb410a7186093cf4210b6f2125775242))
+
+
+### Fixes
+
+* games with unshipped launch options start, and the chosen option keeps its Steam features ([#267](https://github.com/madonchik123/SteamInRust/issues/267)) ([443ca24](https://github.com/madonchik123/SteamInRust/commit/443ca24123cf864f3b3416417c44d4a33f783dee)), closes [#262](https://github.com/madonchik123/SteamInRust/issues/262)
+
+## [0.24.1](https://github.com/madonchik123/SteamInRust/compare/v0.24.0...v0.24.1) (2026-12-22)
+
+
+### Fixes
+
+* security fixes, video fullscreen ([#258](https://github.com/madonchik123/SteamInRust/issues/258)), copy URL ([#259](https://github.com/madonchik123/SteamInRust/issues/259)), and copyable game titles ([#260](https://github.com/madonchik123/SteamInRust/issues/260)) ([1917694](https://github.com/madonchik123/SteamInRust/commit/191769433a1b826883bc620a9c891630665a9305)), closes [#242](https://github.com/madonchik123/SteamInRust/issues/242)
+
+## [0.24.0](https://github.com/madonchik123/SteamInRust/compare/v0.23.0...v0.24.0) (2026-12-22)
+
+
+### New
+
+* **macOS:** respect CrossOver BottleDir ([#253](https://github.com/madonchik123/SteamInRust/issues/253)) and add bottle/sync/WineMetalGL settings ([#254](https://github.com/madonchik123/SteamInRust/issues/254)) ([#255](https://github.com/madonchik123/SteamInRust/issues/255)) ([4c3fc77](https://github.com/madonchik123/SteamInRust/commit/4c3fc77d4902ecc5c747a9ba31489670bc29becc))
+
+
+### Fixes
+
+* **steamclient:** add SteamClient011 vtable with GetISteamMasterServerUpdater ([#239](https://github.com/madonchik123/SteamInRust/issues/239)) ([#256](https://github.com/madonchik123/SteamInRust/issues/256)) ([ead145a](https://github.com/madonchik123/SteamInRust/commit/ead145a9bb988ca7758604769ef3e31a12757c8b))
+
+## [0.23.0](https://github.com/madonchik123/SteamInRust/compare/v0.22.1...v0.23.0) (2026-12-21)
+
+
+### New
+
+* Steam Controller (2026) HID driver ([#248](https://github.com/madonchik123/SteamInRust/issues/248)) and firmware updater UI ([#249](https://github.com/madonchik123/SteamInRust/issues/249)) ([#252](https://github.com/madonchik123/SteamInRust/issues/252)) ([3b8e6d2](https://github.com/madonchik123/SteamInRust/commit/3b8e6d2dfb2efb57902a22da7906bfced6eb3df4))
+
+
+### Fixes
+
+* scroll speed setting applies to Friends & Chat and other windows ([#247](https://github.com/madonchik123/SteamInRust/issues/247)) ([edfe722](https://github.com/madonchik123/SteamInRust/commit/edfe722d5f65b1dea00a294780f37db84f39e581)), closes [#246](https://github.com/madonchik123/SteamInRust/issues/246)
+* Windows 11 mixed-DPI drag resize loop ([#245](https://github.com/madonchik123/SteamInRust/issues/245)) and atomic steamclient logs ([#239](https://github.com/madonchik123/SteamInRust/issues/239)) ([#251](https://github.com/madonchik123/SteamInRust/issues/251)) ([6c2eb8f](https://github.com/madonchik123/SteamInRust/commit/6c2eb8f7df0aef3d307dc2232e51ab387e019cd2))
+
+## [0.22.1](https://github.com/madonchik123/SteamInRust/compare/v0.22.0...v0.22.1) (2026-12-21)
+
+
+### Fixes
+
+* Intel macOS 14 rpath, regional store pricing, cover fallback, Workshop size dropdown ([#244](https://github.com/madonchik123/SteamInRust/issues/244)) ([77c3baa](https://github.com/madonchik123/SteamInRust/commit/77c3baa2f6ed5eecfd2a02e4ea441c1b65bda48d))
+* the screensaver's bouncing logo moves smoothly ([#237](https://github.com/madonchik123/SteamInRust/issues/237)) ([790f38a](https://github.com/madonchik123/SteamInRust/commit/790f38a007814956a02a52adfd5ee0c55afa230c))
+
+## [0.22.0](https://github.com/madonchik123/SteamInRust/compare/v0.21.2...v0.22.0) (2026-12-20)
+
+
+### New
+
+* universal macOS binary (Apple Silicon + Intel) and Help menu diagnostics ([#235](https://github.com/madonchik123/SteamInRust/issues/235)) ([5fdac04](https://github.com/madonchik123/SteamInRust/commit/5fdac04d9af82d8160ad4606766b981e9dbf5c0a))
+
+## [0.21.2](https://github.com/madonchik123/SteamInRust/compare/v0.21.1...v0.21.2) (2026-12-20)
+
+
+### Fixes
+
+* fix macOS steamclient32 artifact handoff in CI/release and resolve legacy SteamController interface ([#232](https://github.com/madonchik123/SteamInRust/issues/232)) ([e869c67](https://github.com/madonchik123/SteamInRust/commit/e869c67554a8ce14b4c211ba4f08634ef337376b))
+
+## [0.21.1](https://github.com/madonchik123/SteamInRust/compare/v0.21.0...v0.21.1) (2026-12-20)
+
+
+### Fixes
+
+* bundle steamclient32.dll in macOS releases and add Workshop QOL ([#228](https://github.com/madonchik123/SteamInRust/issues/228), [#229](https://github.com/madonchik123/SteamInRust/issues/229)) ([#230](https://github.com/madonchik123/SteamInRust/issues/230)) ([07daab9](https://github.com/madonchik123/SteamInRust/commit/07daab95589174060ebf4eed444450cfdb6c1929))
+
+## [0.21.0](https://github.com/madonchik123/SteamInRust/compare/v0.20.0...v0.21.0) (2026-12-19)
+
+
+### New
+
+* Big Picture's screensaver also shows over an idle game ([#217](https://github.com/madonchik123/SteamInRust/issues/217)) ([c93a63a](https://github.com/madonchik123/SteamInRust/commit/c93a63af33e6f494c08c3fd8c0e3dbaa78b8be0d))
+* controller mouse shortcuts, right-stick/drag scroll, and UI polish ([#226](https://github.com/madonchik123/SteamInRust/issues/226)) ([9eb6a7a](https://github.com/madonchik123/SteamInRust/commit/9eb6a7a0c1a74927d8450f0043d36d551e0dd163))
+* idle farming, in-app bug reports, Big Picture power menu, launch option picker ([#224](https://github.com/madonchik123/SteamInRust/issues/224)) ([2652110](https://github.com/madonchik123/SteamInRust/commit/2652110698498248b9b827813cceff69b78dfc31))
+
+## [0.20.0](https://github.com/madonchik123/SteamInRust/compare/v0.19.0...v0.20.0) (2026-12-18)
+
+
+### New
+
+* add a screensaver to Big Picture ([#212](https://github.com/madonchik123/SteamInRust/issues/212)) ([4b12c0f](https://github.com/madonchik123/SteamInRust/commit/4b12c0faa55edd76f0dc80809721671304a8969a))
+* close the game or exit SteamInRust from the in-game overlay ([#206](https://github.com/madonchik123/SteamInRust/issues/206)) ([40ea671](https://github.com/madonchik123/SteamInRust/commit/40ea6719c22ac6578d5ed3a4c0f761fc4fd69024))
+* start in Big Picture and scroll speed settings ([#202](https://github.com/madonchik123/SteamInRust/issues/202)) ([2a8d07b](https://github.com/madonchik123/SteamInRust/commit/2a8d07b1b562168489041e0f6e5d4ca80519ba0b)), closes [#196](https://github.com/madonchik123/SteamInRust/issues/196) [#198](https://github.com/madonchik123/SteamInRust/issues/198)
+* the tray menu offers the last games you played ([#207](https://github.com/madonchik123/SteamInRust/issues/207)) ([dc23a30](https://github.com/madonchik123/SteamInRust/commit/dc23a300458ebc676fefdc1f678247ba70cf3cce))
+* use the in-game overlay with a controller, with power options ([#205](https://github.com/madonchik123/SteamInRust/issues/205)) ([27fa5c2](https://github.com/madonchik123/SteamInRust/commit/27fa5c2a2e4985503aa3fdc09e47aaaf356a6c23))
+
+
+### Fixes
+
+* automatic game updates keep to the hours you pick ([#204](https://github.com/madonchik123/SteamInRust/issues/204)) ([baa105e](https://github.com/madonchik123/SteamInRust/commit/baa105e01756c3440d72235c724b496dc823d171))
+* downloads use the server you picked in the download region list ([#214](https://github.com/madonchik123/SteamInRust/issues/214)) ([52209c7](https://github.com/madonchik123/SteamInRust/commit/52209c7fddf12062fe3c531540e0947f4b33de60))
+* finish CheckFileSignature and GetFileDetails calls so Source games load ([#201](https://github.com/madonchik123/SteamInRust/issues/201)) ([ed2f6dd](https://github.com/madonchik123/SteamInRust/commit/ed2f6dd97bcc6309dc5e71fd39e9f1d61872a4df))
+* load steamclient64.dll by bare name in games ([#203](https://github.com/madonchik123/SteamInRust/issues/203)) ([b621bbd](https://github.com/madonchik123/SteamInRust/commit/b621bbdaad9359076418e5ff93f2eab3d3661aab)), closes [#179](https://github.com/madonchik123/SteamInRust/issues/179)
+* Overwatch starts through the official client, like other games with anti-cheat ([#210](https://github.com/madonchik123/SteamInRust/issues/210)) ([0ff6141](https://github.com/madonchik123/SteamInRust/commit/0ff6141ce20b6a48290a130bbe7a2f5fb9d4c9d9))
+* PlayStation controllers work in Big Picture when Windows lists none ([#209](https://github.com/madonchik123/SteamInRust/issues/209)) ([87af603](https://github.com/madonchik123/SteamInRust/commit/87af603691e272d743dea899122918753f1a4df4))
+* remove the light line at the top of full-screen Big Picture on Windows ([#211](https://github.com/madonchik123/SteamInRust/issues/211)) ([2e858e8](https://github.com/madonchik123/SteamInRust/commit/2e858e809a92fd04dd130e48414d6b49b026b72d))
+* stopping a download no longer throws away chunks it already received ([#213](https://github.com/madonchik123/SteamInRust/issues/213)) ([05b5d36](https://github.com/madonchik123/SteamInRust/commit/05b5d3628a27264ac58c2b5c536d6777b01cc8e8))
+
+
+### Faster
+
+* games download several times faster on fast connections ([#195](https://github.com/madonchik123/SteamInRust/issues/195)) ([aff559e](https://github.com/madonchik123/SteamInRust/commit/aff559e95bb12854d78a444cd3f37a6a8ad1fc1d))
+
+## [0.19.0](https://github.com/madonchik123/SteamInRust/compare/v0.18.1...v0.19.0) (2026-12-16)
+
+
+### New
+
+* list installed games first in the library ([#182](https://github.com/madonchik123/SteamInRust/issues/182)) ([c805d76](https://github.com/madonchik123/SteamInRust/commit/c805d760b025fc381592b99a89c734cc8de11180))
+* overlay hotkeys, screenshot strip, crash logs, and launcher wait ([#168](https://github.com/madonchik123/SteamInRust/issues/168)) ([d06bf50](https://github.com/madonchik123/SteamInRust/commit/d06bf50b81c0a6f7c03fce19144e772d5a8c1866))
+* the official Steam client closes after the game it was started for ([#190](https://github.com/madonchik123/SteamInRust/issues/190)) ([300301c](https://github.com/madonchik123/SteamInRust/commit/300301c0559675dbf06e8ec10d880a870ff47e9b))
+
+
+### Fixes
+
+* don't download a game into a library folder this account can't write ([#183](https://github.com/madonchik123/SteamInRust/issues/183)) ([5edc821](https://github.com/madonchik123/SteamInRust/commit/5edc821be6ab1773209e9eaa5b53713b40de8a7a))
+* games find your friends' sessions, and Join game works while the game runs ([#185](https://github.com/madonchik123/SteamInRust/issues/185)) ([d57fe1c](https://github.com/madonchik123/SteamInRust/commit/d57fe1c3c760fb93b2c3f568ce6f76fdcd44f677))
+* games started by a launcher load (Satisfactory no longer loads forever) ([#184](https://github.com/madonchik123/SteamInRust/issues/184)) ([4c527f4](https://github.com/madonchik123/SteamInRust/commit/4c527f4ba7698e68c2b39320c72b657d63f91813))
+* proxied images, macOS child viewports, market actions, and voice test pacing ([#188](https://github.com/madonchik123/SteamInRust/issues/188)) ([50543c4](https://github.com/madonchik123/SteamInRust/commit/50543c41029002677ae2a9d9f7e06db4cc046aac))
+* restore Release Please baseline ([#194](https://github.com/madonchik123/SteamInRust/issues/194)) ([f0ca28a](https://github.com/madonchik123/SteamInRust/commit/f0ca28af64d411c89306f63277648acf9668e02d))
+* the library leaves out demos and free games you never added ([#189](https://github.com/madonchik123/SteamInRust/issues/189)) ([f531095](https://github.com/madonchik123/SteamInRust/commit/f531095a59ed70468e0b20200307584a08771ba1))
+* the Market finds a game's trading cards and prices an inventory in bulk again ([#192](https://github.com/madonchik123/SteamInRust/issues/192)) ([76c2146](https://github.com/madonchik123/SteamInRust/commit/76c21469897c31e63204f381788e40ed5963ff91))
+* the Market shows your history and wallet again ([#191](https://github.com/madonchik123/SteamInRust/issues/191)) ([03a07e0](https://github.com/madonchik123/SteamInRust/commit/03a07e02c1148ae288791ae77e875c3b2caaaf26))
+
+## [0.18.1](https://github.com/madonchik123/SteamInRust/compare/v0.18.0...v0.18.1) (2026-12-15)
+
+
+### Fixes
+
+* a failed game download reports the error right away instead of running on ([#181](https://github.com/madonchik123/SteamInRust/issues/181)) ([e4c0f8a](https://github.com/madonchik123/SteamInRust/commit/e4c0f8a94709b2be143f1d411575019d043fd7ac))
+* gift check still converts prices when the main exchange-rate source is down ([#177](https://github.com/madonchik123/SteamInRust/issues/177)) ([6cf8874](https://github.com/madonchik123/SteamInRust/commit/6cf8874c97005946ad2e9d97bb28576c961d4c2f))
+
+
+### Look and feel
+
+* Apply zoom changes when the slider drag stops ([#172](https://github.com/madonchik123/SteamInRust/issues/172)) ([19905be](https://github.com/madonchik123/SteamInRust/commit/19905be6840ad0511551ae0f7b36fece3cce4892))
+
+## [0.18.0](https://github.com/madonchik123/SteamInRust/compare/v0.17.1...v0.18.0) (2026-12-01)
+
+
+### New
+
+* friend search in Big Picture ([5305814](https://github.com/madonchik123/SteamInRust/commit/53058143874039317b3575a38ef54635878afb66))
+* wishlists on friends' profiles ([5305814](https://github.com/madonchik123/SteamInRust/commit/53058143874039317b3575a38ef54635878afb66))
+
+
+### Fixes
+
+* pending gifts show their name, sender and accept buttons ([5305814](https://github.com/madonchik123/SteamInRust/commit/53058143874039317b3575a38ef54635878afb66))
+* Proton, runtimes and other Steam tools hidden from the library unless asked for ([5305814](https://github.com/madonchik123/SteamInRust/commit/53058143874039317b3575a38ef54635878afb66))
+* public inventories of other people no longer show as private ([5305814](https://github.com/madonchik123/SteamInRust/commit/53058143874039317b3575a38ef54635878afb66))
+* quotes use Steam's own form, shown with the author everywhere ([5305814](https://github.com/madonchik123/SteamInRust/commit/53058143874039317b3575a38ef54635878afb66))
+* sending pictures in chat works with Steam's current upload answer ([5305814](https://github.com/madonchik123/SteamInRust/commit/53058143874039317b3575a38ef54635878afb66))
+* Steam DRM games (Tekken 8) start through the official Steam client ([5305814](https://github.com/madonchik123/SteamInRust/commit/53058143874039317b3575a38ef54635878afb66))
+* tray menu and overlay drawn in place on old Intel drivers with the Windows title bar on ([5305814](https://github.com/madonchik123/SteamInRust/commit/53058143874039317b3575a38ef54635878afb66))
+
+## [0.17.1](https://github.com/madonchik123/SteamInRust/compare/v0.17.0...v0.17.1) (2026-11-28)
+
+
+### Fixes
+
+* Mac Steam Play and Steam Cloud fixes, Workshop legacy items, Dock icon, Windows title bar option ([#156](https://github.com/madonchik123/SteamInRust/issues/156)) ([7fba0ca](https://github.com/madonchik123/SteamInRust/commit/7fba0ca8357b1c0563c6c5ae0009bb948a834b5c))
+
+## [0.17.0](https://github.com/madonchik123/SteamInRust/compare/v0.16.0...v0.17.0) (2026-11-28)
+
+
+### New
+
+* chat pictures, videos and links you can check, select and copy ([#150](https://github.com/madonchik123/SteamInRust/issues/150)) ([047b944](https://github.com/madonchik123/SteamInRust/commit/047b94417f2ce63c9d973ace47082830dd171d2e))
+* plugin API - Big Picture plugin pages, new widgets, library, achievements, downloads, store, timers, safer HTTP ([#151](https://github.com/madonchik123/SteamInRust/issues/151)) ([7cb1375](https://github.com/madonchik123/SteamInRust/commit/7cb13757de664782707342a5161617b5785bd82a))
+
+
+### Fixes
+
+* pick the Mac or Windows version on install, with each one's size ([#148](https://github.com/madonchik123/SteamInRust/issues/148)) ([b849114](https://github.com/madonchik123/SteamInRust/commit/b849114a566599bea3527747cd4052551f41809c))
+
+## [0.16.0](https://github.com/madonchik123/SteamInRust/compare/v0.15.0...v0.16.0) (2026-11-27)
+
+
+### New
+
+* Steam Play on macOS - Windows games through CrossOver or Wine ([#146](https://github.com/madonchik123/SteamInRust/issues/146)) ([0d55ba1](https://github.com/madonchik123/SteamInRust/commit/0d55ba1e7ebc325f3a0ae601e9190cc1b9281552))
+
+
+### Fixes
+
+* only one copy of the app runs, so a shortcut can't add a second tray icon ([#142](https://github.com/madonchik123/SteamInRust/issues/142)) ([401bf66](https://github.com/madonchik123/SteamInRust/commit/401bf665b8d8ba406b475b3fcee74a7f29616e9e))
+
+## [0.15.0](https://github.com/madonchik123/SteamInRust/compare/v0.14.0...v0.15.0) (2026-11-21)
+
+
+### New
+
+* Big Picture chat with message actions, pictures, link cards and group chats ([98c0c70](https://github.com/madonchik123/SteamInRust/commit/98c0c709d16f318875b5da46137df4097cac50f3))
+* Big Picture settings for the TV ([98c0c70](https://github.com/madonchik123/SteamInRust/commit/98c0c709d16f318875b5da46137df4097cac50f3))
+* bundle, package and curator pages in the store ([d7bcba4](https://github.com/madonchik123/SteamInRust/commit/d7bcba43bbed4569c70deeb2fc9d446d263c8ae4))
+* buy on the Market, buy orders, gems, booster packs and pending gifts ([98c0c70](https://github.com/madonchik123/SteamInRust/commit/98c0c709d16f318875b5da46137df4097cac50f3))
+* create and edit dynamic collections in Steam's format ([98c0c70](https://github.com/madonchik123/SteamInRust/commit/98c0c709d16f318875b5da46137df4097cac50f3))
+* draw the overlay inside D3D12 games ([98c0c70](https://github.com/madonchik123/SteamInRust/commit/98c0c709d16f318875b5da46137df4097cac50f3))
+* host game servers through our steamclient ([98c0c70](https://github.com/madonchik123/SteamInRust/commit/98c0c709d16f318875b5da46137df4097cac50f3))
+* manage your Steam Family in the app ([98c0c70](https://github.com/madonchik123/SteamInRust/commit/98c0c709d16f318875b5da46137df4097cac50f3))
+* move a game to another library folder ([d7bcba4](https://github.com/madonchik123/SteamInRust/commit/d7bcba43bbed4569c70deeb2fc9d446d263c8ae4))
+* redeem Points Shop items inside the app ([98c0c70](https://github.com/madonchik123/SteamInRust/commit/98c0c709d16f318875b5da46137df4097cac50f3))
+* screenshot manager like Steam's ([d7bcba4](https://github.com/madonchik123/SteamInRust/commit/d7bcba43bbed4569c70deeb2fc9d446d263c8ae4))
+* start discussions, join and leave groups, answer group invites ([98c0c70](https://github.com/madonchik123/SteamInRust/commit/98c0c709d16f318875b5da46137df4097cac50f3))
+* Steam voice chat - calls, voice channels, mute, volumes, push-to-talk ([d7bcba4](https://github.com/madonchik123/SteamInRust/commit/d7bcba43bbed4569c70deeb2fc9d446d263c8ae4))
+* watch Steam broadcasts in the app ([98c0c70](https://github.com/madonchik123/SteamInRust/commit/98c0c709d16f318875b5da46137df4097cac50f3))
+
+## [0.14.0](https://github.com/madonchik123/SteamInRust/compare/v0.13.0...v0.14.0) (2026-11-20)
+
+
+### New
+
+* chat like Steam's - emoticons, slash commands, reactions, link cards, pictures ([e9668ec](https://github.com/madonchik123/SteamInRust/commit/e9668ec8150990c45540148f6a057cd9a5b9e2fb))
+* manage group chats like Steam (notifications, invites, settings, roles, bans) ([e9668ec](https://github.com/madonchik123/SteamInRust/commit/e9668ec8150990c45540148f6a057cd9a5b9e2fb))
+
+## [0.13.0](https://github.com/madonchik123/SteamInRust/compare/v0.12.1...v0.13.0) (2026-11-20)
+
+
+### New
+
+* non-Steam games like Steam's, and custom artwork for every game ([#117](https://github.com/madonchik123/SteamInRust/issues/117)) ([7c3c374](https://github.com/madonchik123/SteamInRust/commit/7c3c37474a2ca74ac008b8d09e7a94252c15d8da))
+
+
+### Fixes
+
+* Backspace in Big Picture only deletes, never goes back ([#115](https://github.com/madonchik123/SteamInRust/issues/115)) ([49d9ec6](https://github.com/madonchik123/SteamInRust/commit/49d9ec6339d18c9cea6ac52ad387a33360e60c2a))
+* store search suggests games as you type; Browse shows tag names and a clear Clear button ([#116](https://github.com/madonchik123/SteamInRust/issues/116)) ([918e2b2](https://github.com/madonchik123/SteamInRust/commit/918e2b2684937fd710be3e709b0509958499d0ce))
+
+## [0.12.1](https://github.com/madonchik123/SteamInRust/compare/v0.12.0...v0.12.1) (2026-11-20)
+
+
+### Fixes
+
+* free pictures and videos you're no longer looking at ([#113](https://github.com/madonchik123/SteamInRust/issues/113)) ([c23b851](https://github.com/madonchik123/SteamInRust/commit/c23b851b2dc7bade6e8650976a655b994f9256eb))
+* in-game overlay blocks all game input, opens with the Guide button, and stops doing needless work ([#112](https://github.com/madonchik123/SteamInRust/issues/112)) ([700d049](https://github.com/madonchik123/SteamInRust/commit/700d049c5aba5e654a9a373c0d85879febe94043))
+* show the Steam Cloud question when a game starts from a shortcut ([#111](https://github.com/madonchik123/SteamInRust/issues/111)) ([23a6d15](https://github.com/madonchik123/SteamInRust/commit/23a6d15d1d5353b8430706bc6c173dd511091050))
+
+## [0.12.0](https://github.com/madonchik123/SteamInRust/compare/v0.11.0...v0.12.0) (2026-11-19)
+
+
+### New
+
+* post a status for your friends from Community's Friends activity ([#107](https://github.com/madonchik123/SteamInRust/issues/107)) ([17a3bc0](https://github.com/madonchik123/SteamInRust/commit/17a3bc039ccb33c7575950338454ee1d20188b4a))
+* reorder the wishlist by dragging or typing a place, like Steam ([#108](https://github.com/madonchik123/SteamInRust/issues/108)) ([95c9dcc](https://github.com/madonchik123/SteamInRust/commit/95c9dccb10097a38e8319280ef4ad24409ee0099))
+
+
+### Fixes
+
+* Big Picture chat fills the screen and scrolls, and the screenshot viewer works with the mouse ([#106](https://github.com/madonchik123/SteamInRust/issues/106)) ([2bf61d4](https://github.com/madonchik123/SteamInRust/commit/2bf61d447cc9381e76a41d671bf2c51039ad5184))
+* games installed into a folder Steam doesn't list show as installed ([#104](https://github.com/madonchik123/SteamInRust/issues/104)) ([a1855fa](https://github.com/madonchik123/SteamInRust/commit/a1855faf92c0de27731969d7037c1999209cc9e3))
+* name menu opens your inventory and friends; long summaries stay in their box ([#105](https://github.com/madonchik123/SteamInRust/issues/105)) ([a22e77c](https://github.com/madonchik123/SteamInRust/commit/a22e77c3460bf67639b2a0c8e9be40ea91f5794f))
+
+## [0.11.0](https://github.com/madonchik123/SteamInRust/compare/v0.10.0...v0.11.0) (2026-11-19)
+
+
+### New
+
+* a Community home with friends' activity, Explore and news from developers ([99e7a1b](https://github.com/madonchik123/SteamInRust/commit/99e7a1b439106238348c7a0146b7c9f5315521ad))
+* a new look based on Juxtopposed's Steam Redesign, and themes you can make yourself ([99e7a1b](https://github.com/madonchik123/SteamInRust/commit/99e7a1b439106238348c7a0146b7c9f5315521ad))
+* game item definitions, F12 screenshots and an in-game FPS counter ([#99](https://github.com/madonchik123/SteamInRust/issues/99)) ([94dcaab](https://github.com/madonchik123/SteamInRust/commit/94dcaab204b69db6c6f39be59a7beca66b544831))
+* group chats, thread replies, group pages and market history ([#98](https://github.com/madonchik123/SteamInRust/issues/98)) ([d5e8407](https://github.com/madonchik123/SteamInRust/commit/d5e8407484f8e3645144f9597daad52a014dbb51))
+* new SteamInRust logo in the app, icons and tray ([#97](https://github.com/madonchik123/SteamInRust/issues/97)) ([7fa3db0](https://github.com/madonchik123/SteamInRust/commit/7fa3db0d2dc39002b16da57a914b10eef818dbd6))
+* one Friends & Chat window with the chat beside your friends list ([99e7a1b](https://github.com/madonchik123/SteamInRust/commit/99e7a1b439106238348c7a0146b7c9f5315521ad))
+* Steam-style profile editing, animated profile backgrounds and friend actions on profiles ([99e7a1b](https://github.com/madonchik123/SteamInRust/commit/99e7a1b439106238348c7a0146b7c9f5315521ad))
+* the Points Shop and the discovery feed's new picks ([99e7a1b](https://github.com/madonchik123/SteamInRust/commit/99e7a1b439106238348c7a0146b7c9f5315521ad))
+
+
+### Fixes
+
+* bound GNS ack_frame/received, hub parse_topics, cloud glob, and inline image decoding ([#93](https://github.com/madonchik123/SteamInRust/issues/93)) ([7f05e96](https://github.com/madonchik123/SteamInRust/commit/7f05e96415c272da8ce84658c7f5977be97051fa))
+* bound VDF recursion, CM/depot decompression, MP4/HLS/VideoToolbox/range OOM, and P2P reassembly ([#86](https://github.com/madonchik123/SteamInRust/issues/86)) ([4b34829](https://github.com/madonchik123/SteamInRust/commit/4b34829539107f8da8bec819a745498fdda89cce))
+* enforce depot path confinement, HTTPS-only CDN, and mandatory SHA-1 checks ([#79](https://github.com/madonchik123/SteamInRust/issues/79)) ([dcadb81](https://github.com/madonchik123/SteamInRust/commit/dcadb8165bfc6b4d208f376fb41ca6c879d7724c))
+* enforce folder name validation, symlink unlink, and canonical containment on uninstall ([#83](https://github.com/madonchik123/SteamInRust/issues/83)) ([9461dca](https://github.com/madonchik123/SteamInRust/commit/9461dcae28fdd100f290ffcac6e61fd526bf5747))
+* enforce http/https URL validation, remove egui_extras FileLoader, and type rich::Click ([#85](https://github.com/madonchik123/SteamInRust/issues/85)) ([814f1e4](https://github.com/madonchik123/SteamInRust/commit/814f1e41587821805095a111075193cf032f5d4c))
+* enforce HTTPS-only transport and SHA-1 integrity in Workshop, Cloud, and PICS ([#90](https://github.com/madonchik123/SteamInRust/issues/90)) ([1ad74fd](https://github.com/madonchik123/SteamInRust/commit/1ad74fd791a2dd78d4e260f057aac581269c0b2b))
+* enforce modular 32-bit sequence math and bounds checks in PseudoTcp ([#80](https://github.com/madonchik123/SteamInRust/issues/80)) ([324cb22](https://github.com/madonchik123/SteamInRust/commit/324cb225bcd1fb38fa733cfe5963ade71f33319c))
+* enforce SaveRule matching, OS root gating, and symlink checks on Cloud downloads ([#82](https://github.com/madonchik123/SteamInRust/issues/82)) ([16a15b2](https://github.com/madonchik123/SteamInRust/commit/16a15b284e9847498a3678891ef602e02fa7b822))
+* enforce W^X protections on 32-bit steamclient trampoline pages ([#92](https://github.com/madonchik123/SteamInRust/issues/92)) ([413e7cf](https://github.com/madonchik123/SteamInRust/commit/413e7cff75f80466d0361c15dc017c86915c9b50))
+* harden local link/IPC bounds, CSPRNG tokens, and verified updater staging ([#88](https://github.com/madonchik123/SteamInRust/issues/88)) ([c548d9b](https://github.com/madonchik123/SteamInRust/commit/c548d9b7723b9f59f7b3cd5a0803b5b6a97345cd))
+* harden plugin Rhai sandbox, permission consent persistence, and resource caps ([#84](https://github.com/madonchik123/SteamInRust/issues/84)) ([98b19a7](https://github.com/madonchik123/SteamInRust/commit/98b19a71adfa6e4defedc082df356ea190315a89))
+* harden Steam web cookies, URL validation, and image cache SSRF/size limits ([#89](https://github.com/madonchik123/SteamInRust/issues/89)) ([0e3bd1b](https://github.com/madonchik123/SteamInRust/commit/0e3bd1b744c066aba65e2df6001b54554d50d772))
+* harden steamclient server list FFI filter parsing and list cancellation ([#87](https://github.com/madonchik123/SteamInRust/issues/87)) ([dc0f817](https://github.com/madonchik123/SteamInRust/commit/dc0f817f21ad567d4d576946256f6781aa87562b))
+* isolate remote invite connect args from launch options ([#78](https://github.com/madonchik123/SteamInRust/issues/78)) ([942bedd](https://github.com/madonchik123/SteamInRust/commit/942beddc0cc5e0e62e8c2d07ebcd0bef52fb9dea))
+* redact secrets from Debug impls and enforce private local file/temp hygiene ([#91](https://github.com/madonchik123/SteamInRust/issues/91)) ([f3fa6de](https://github.com/madonchik123/SteamInRust/commit/f3fa6dedd04a2c7da8ffa528221e6724997e7251))
+* the picked logo shows on the taskbar button, and applies at startup ([99e7a1b](https://github.com/madonchik123/SteamInRust/commit/99e7a1b439106238348c7a0146b7c9f5315521ad))
+
+
+### Faster
+
+* an idle window stops redrawing ([99e7a1b](https://github.com/madonchik123/SteamInRust/commit/99e7a1b439106238348c7a0146b7c9f5315521ad))
+
+## [0.10.0](https://github.com/madonchik123/SteamInRust/compare/v0.9.0...v0.10.0) (2026-11-17)
+
+
+### New
+
+* **bigpicture:** trailers and reviews on store pages, an install screen, and a "runs here" library filter ([#75](https://github.com/madonchik123/SteamInRust/issues/75)) ([64f2913](https://github.com/madonchik123/SteamInRust/commit/64f29135e17bbbb4cbc9f01f803a63e494e9e3cb))
+* profile settings and badges in the app, review filters, store bar redesign ([#74](https://github.com/madonchik123/SteamInRust/issues/74)) ([be8d333](https://github.com/madonchik123/SteamInRust/commit/be8d3334cdcfb5c91c25ae876c83c584387ec496))
+
+## [0.9.0](https://github.com/madonchik123/SteamInRust/compare/v0.8.0...v0.9.0) (2026-11-17)
+
+
+### New
+
+* first-time setup with Steam's install scripts ([#63](https://github.com/madonchik123/SteamInRust/issues/63)) ([26e6c81](https://github.com/madonchik123/SteamInRust/commit/26e6c8141266201610e7281cd733cd76e76d5996))
+* **plugins:** network, timers, game and friend hooks, richer pages ([#65](https://github.com/madonchik123/SteamInRust/issues/65)) ([0be0bee](https://github.com/madonchik123/SteamInRust/commit/0be0bee2dbc3965db452397414d87740df75584d))
+* profiles' friends, reviews, groups and badges, and Market search in the app ([#66](https://github.com/madonchik123/SteamInRust/issues/66)) ([12f06d9](https://github.com/madonchik123/SteamInRust/commit/12f06d9520309cdc2c2d4377831e8a987a7db314))
+* **store:** reviews, rating bars, languages table and requirement tabs on game pages ([#67](https://github.com/madonchik123/SteamInRust/issues/67)) ([fed42a1](https://github.com/madonchik123/SteamInRust/commit/fed42a14ae5f1f933d32a4737dd51640c2afa8ea))
+* **store:** write reviews in the app; microtrailers on hover ([#64](https://github.com/madonchik123/SteamInRust/issues/64)) ([2e6e660](https://github.com/madonchik123/SteamInRust/commit/2e6e660626d894f7a517c16a9ae9e9736828780c))
+* trade offers in the app, fast market prices, and a trade plugin API ([#72](https://github.com/madonchik123/SteamInRust/issues/72)) ([d01267d](https://github.com/madonchik123/SteamInRust/commit/d01267d2b98e4f959e109e40ae801172c42a4aa6))
+
+
+### Fixes
+
+* notifications start with a capital letter ([#71](https://github.com/madonchik123/SteamInRust/issues/71)) ([3fd4e65](https://github.com/madonchik123/SteamInRust/commit/3fd4e65bf9bd5b2551bfa4274831d9c04525c926))
+* **store:** wishlist heart, demo tags, release dates and tidier result rows ([#68](https://github.com/madonchik123/SteamInRust/issues/68)) ([55a4da6](https://github.com/madonchik123/SteamInRust/commit/55a4da66775fe9c054af0b5a8ba4b97bc02bc3af))
+
+
+### Faster
+
+* pictures are decoded at the size they're drawn, on a few threads ([#69](https://github.com/madonchik123/SteamInRust/issues/69)) ([3a54744](https://github.com/madonchik123/SteamInRust/commit/3a547442a3dac05a7bb8b7a9050bbe4186b86d06))
+* the game page no longer reads the disk while it draws ([#70](https://github.com/madonchik123/SteamInRust/issues/70)) ([5d89494](https://github.com/madonchik123/SteamInRust/commit/5d89494e9a55f0366d0e51e17b86eae43d28c414))
+
+## [0.8.0](https://github.com/madonchik123/SteamInRust/compare/v0.7.0...v0.8.0) (2026-11-17)
+
+
+### New
+
+* Big Picture friend pages, steadier update downloads and a new logo ([#61](https://github.com/madonchik123/SteamInRust/issues/61)) ([a6e9336](https://github.com/madonchik123/SteamInRust/commit/a6e933661abb827ef0b1d5fa815be54ec0a718a0))
+* download queue controls, taskbar progress, discovery queue and dynamic collections ([#62](https://github.com/madonchik123/SteamInRust/issues/62)) ([731cef2](https://github.com/madonchik123/SteamInRust/commit/731cef24a27610c3d7eede30729e9f36508fd31f))
+
+
+### Faster
+
+* about 90 MB less memory and no CPU use while idle ([#57](https://github.com/madonchik123/SteamInRust/issues/57)) ([1a3cbf5](https://github.com/madonchik123/SteamInRust/commit/1a3cbf51109e1376399e2c11665401099834b50c))
+
+## [0.7.0](https://github.com/madonchik123/SteamInRust/compare/v0.6.0...v0.7.0) (2026-11-16)
+
+
+### New
+
+* Add a friend page like Steam's: Quick Invite links and profile search ([#49](https://github.com/madonchik123/SteamInRust/issues/49)) ([232acf7](https://github.com/madonchik123/SteamInRust/commit/232acf7ee54bdb1ee399ab8e59a5b8b09fc85d95))
+* library collections stay in step with Steam ([#48](https://github.com/madonchik123/SteamInRust/issues/48)) ([10bc6e8](https://github.com/madonchik123/SteamInRust/commit/10bc6e85eb0f64ceec7c5bc0f9f783f3ed097fdf))
+* Simplified Chinese, Spanish, Brazilian Portuguese, German and French ([#55](https://github.com/madonchik123/SteamInRust/issues/55)) ([55fed9f](https://github.com/madonchik123/SteamInRust/commit/55fed9f1d5c2b749c43b70049c2fbde11065f244))
+
+
+### Fixes
+
+* Away and Do Not Disturb look different ([#56](https://github.com/madonchik123/SteamInRust/issues/56)) ([e0bd11f](https://github.com/madonchik123/SteamInRust/commit/e0bd11f1da0796bcbb4f62ef62d325ba176edd02))
+* Downloads page shows the real speed and lists each game once ([#54](https://github.com/madonchik123/SteamInRust/issues/54)) ([31ef4d5](https://github.com/madonchik123/SteamInRust/commit/31ef4d5926b4740df393d7cb9722fd0540caf381))
+* downloads resume where they stopped after the app is closed or killed ([#53](https://github.com/madonchik123/SteamInRust/issues/53)) ([5f82688](https://github.com/madonchik123/SteamInRust/commit/5f82688702f8bc09ec438e0830dc8e7cfe47ac93))
+* game icons load again, and pictures load sooner ([#51](https://github.com/madonchik123/SteamInRust/issues/51)) ([b10b5cf](https://github.com/madonchik123/SteamInRust/commit/b10b5cfe9dc8f8d4c946ac925b1c4b2bae9f3de3))
+
+## [0.6.0](https://github.com/madonchik123/SteamInRust/compare/v0.5.1...v0.6.0) (2026-11-16)
+
+
+### New
+
+* Big Picture mode ([#45](https://github.com/madonchik123/SteamInRust/issues/45)) ([b1077e4](https://github.com/madonchik123/SteamInRust/commit/b1077e404741107f8c1f4927f869f86fd3cbb58c))
+* macOS support ([#46](https://github.com/madonchik123/SteamInRust/issues/46)) ([27ba783](https://github.com/madonchik123/SteamInRust/commit/27ba783e41f7672cbcfb84e48f12458076016668))
+
+
+### Fixes
+
+* menus fit their content and every row lines up ([#43](https://github.com/madonchik123/SteamInRust/issues/43)) ([8d60745](https://github.com/madonchik123/SteamInRust/commit/8d607450664e318ad1f22d385597a27e5e3cd169))
+
+## [0.5.1](https://github.com/madonchik123/SteamInRust/compare/v0.5.0...v0.5.1) (2026-11-15)
+
+
+### Fixes
+
+* keep saved sign-ins in the OS credential store, not in plain text ([#42](https://github.com/madonchik123/SteamInRust/issues/42)) ([79c9ce2](https://github.com/madonchik123/SteamInRust/commit/79c9ce2ffd567aeb5b45876fbbb21c1f343db8dc))
+* paste, copy and cut work in every text field ([#40](https://github.com/madonchik123/SteamInRust/issues/40)) ([8964382](https://github.com/madonchik123/SteamInRust/commit/8964382349aba5be1ef4367db5f8298bc217db62))
+
+## [0.5.0](https://github.com/madonchik123/SteamInRust/compare/v0.4.1...v0.5.0) (2026-11-10)
+
+
+### New
+
+* Steam-style cart: one Add to Cart, an Added to your cart popup, gifts per copy ([#35](https://github.com/madonchik123/SteamInRust/issues/35)) ([0b010ce](https://github.com/madonchik123/SteamInRust/commit/0b010ce1d757acbed42491d17b139fb56417d4df))
+* Steam-style discount price tags ([#33](https://github.com/madonchik123/SteamInRust/issues/33)) ([f748477](https://github.com/madonchik123/SteamInRust/commit/f748477237465e2a68bb2e2fd441b94b9f31c302))
+
+
+### Fixes
+
+* cancelling a download frees its disk space ([#36](https://github.com/madonchik123/SteamInRust/issues/36)) ([b147abe](https://github.com/madonchik123/SteamInRust/commit/b147abe9cc01ee0c5ff4725632b5ad334dfb89b9))
+* downloads, updates and verify work like Steam ([#37](https://github.com/madonchik123/SteamInRust/issues/37)) ([7755bb9](https://github.com/madonchik123/SteamInRust/commit/7755bb9df9e67842201a59536b0cfdb717ea69dd))
+* library filters fit, cart names, Back in the store, free games, tag search ([#32](https://github.com/madonchik123/SteamInRust/issues/32)) ([42e188b](https://github.com/madonchik123/SteamInRust/commit/42e188b410c131fcf1a08a0c95f455016ce5fe2c))
+
+## [0.4.1](https://github.com/madonchik123/SteamInRust/compare/v0.4.0...v0.4.1) (2026-11-09)
+
+
+### Fixes
+
+* readable update dialog, hover states in menus, no update prompts for builds from source ([#30](https://github.com/madonchik123/SteamInRust/issues/30)) ([8a60364](https://github.com/madonchik123/SteamInRust/commit/8a60364f8b570e21c5512071e0fa0a7df77066dd))
+
+## [0.4.0](https://github.com/madonchik123/SteamInRust/compare/v0.3.0...v0.4.0) (2026-11-08)
+
+
+### New
+
+* compact Workshop filters; items download when subscribed ([#17](https://github.com/madonchik123/SteamInRust/issues/17)) ([7562a6d](https://github.com/madonchik123/SteamInRust/commit/7562a6d30e28e0814f6cf5b2d9c45cfe01bd1056))
+* ISteamNetworkingSockets / Messages on Valve's protocol (certs, rendezvous, SNP, ICE) ([#22](https://github.com/madonchik123/SteamInRust/issues/22)) ([417a283](https://github.com/madonchik123/SteamInRust/commit/417a283eae3740a51475a6c5d73cb1a9b087424b))
+* live player count on game pages; easy 32-bit DLL for dev builds ([#14](https://github.com/madonchik123/SteamInRust/issues/14)) ([19cebea](https://github.com/madonchik123/SteamInRust/commit/19cebea4a5cdf19bc230e2b9650cc37bf679ed96))
+* native account details, purchase history, licenses and Steam Family ([#18](https://github.com/madonchik123/SteamInRust/issues/18)) ([1a119b5](https://github.com/madonchik123/SteamInRust/commit/1a119b59390b5773733f87f997377fe090820e86))
+* P2P with official-client players (ISteamNetworking over Valve's libjingle protocol) ([#21](https://github.com/madonchik123/SteamInRust/issues/21)) ([57a2f56](https://github.com/madonchik123/SteamInRust/commit/57a2f56fd64b18594f00e8ea1c283c7f655c8ba5))
+* real Steam services in our steamclient (sockets, Workshop, inventory, server browser, screenshots, Steam Input) ([#20](https://github.com/madonchik123/SteamInRust/issues/20)) ([4ab1c87](https://github.com/madonchik123/SteamInRust/commit/4ab1c87a2312b247dee2475df014f085ce600514))
+* Shift+Tab overlay drawn inside the game; Steam-style invites in chat ([#19](https://github.com/madonchik123/SteamInRust/issues/19)) ([62b93ea](https://github.com/madonchik123/SteamInRust/commit/62b93eaaa61de5624e2eb3e6dcfe860d5b873bd2))
+
+
+### Fixes
+
+* 32-bit games on older Steamworks SDKs crashed at start (Human Fall Flat) ([#15](https://github.com/madonchik123/SteamInRust/issues/15)) ([4b9dd49](https://github.com/madonchik123/SteamInRust/commit/4b9dd49aa9e2ce9098c9420326f6a7b80e7f2655))
+* uninstalling no longer freezes or crashes the app ([#23](https://github.com/madonchik123/SteamInRust/issues/23)) ([cf676e8](https://github.com/madonchik123/SteamInRust/commit/cf676e8103fbf43371bb491114263aa7e3195121))
+
+
+### Faster
+
+* library images no longer fetch their fallback while loading ([#26](https://github.com/madonchik123/SteamInRust/issues/26)) ([eacdedd](https://github.com/madonchik123/SteamInRust/commit/eacdedd9c1c18e6f71bbab59437f4043f91772ad))
+* the library shows at once instead of "Loading your games" ([#27](https://github.com/madonchik123/SteamInRust/issues/27)) ([b2d7170](https://github.com/madonchik123/SteamInRust/commit/b2d71701990a1cfa97a0499ab89df9da4223b307))
+
+## [0.3.0](https://github.com/madonchik123/SteamInRust/compare/v0.2.0...v0.3.0) (2026-11-08)
+
+
+### New
+
+* install states, download activity, friends window and tray polish ([#10](https://github.com/madonchik123/SteamInRust/issues/10)) ([29d9fa1](https://github.com/madonchik123/SteamInRust/commit/29d9fa114ec9c2a4d1bea441aa8f0fa19f1a705f))
+* online play in our steamclient (lobbies, P2P, 32-bit games, leaderboards, HTTP) ([#11](https://github.com/madonchik123/SteamInRust/issues/11)) ([e289050](https://github.com/madonchik123/SteamInRust/commit/e289050fcdf4778fa8c5f07651ba212e0d4043db))
+* Steam-style Friends & Chat menu, own title bar; fix stuck downloads ([#9](https://github.com/madonchik123/SteamInRust/issues/9)) ([70f4eba](https://github.com/madonchik123/SteamInRust/commit/70f4eba0348a9dd8445e81ed88f35ee3a3ac04b2))
+
+
+### Fixes
+
+* crash from a negative progress bar width during downloads ([#7](https://github.com/madonchik123/SteamInRust/issues/7)) ([d2e3a3e](https://github.com/madonchik123/SteamInRust/commit/d2e3a3e55f9b6b4bafbb6b0ad218bdcfe7688cca))
+
+## [0.2.0](https://github.com/madonchik123/SteamInRust/compare/v0.1.1...v0.2.0) (2026-11-08)
+
+
+### New
+
+* gifts for games you own, picture cache, store polish ([#5](https://github.com/madonchik123/SteamInRust/issues/5)) ([04f4c4c](https://github.com/madonchik123/SteamInRust/commit/04f4c4cc9c1ddddca75ca47b6d2203dfa254e3f9))
+
+## [0.1.1](https://github.com/madonchik123/SteamInRust/compare/v0.1.0...v0.1.1) (2026-11-07)
+
+
+### Fixes
+
+* single slashes in Steam Cloud file names for Auto-Cloud folders ([af8a0ac](https://github.com/madonchik123/SteamInRust/commit/af8a0ac4656953171c046c48938dbebb24c40d03))

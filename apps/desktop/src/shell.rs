@@ -1,0 +1,2073 @@
+//! Main window chrome: top navigation, status bar, toasts. Friends and chat
+//! live in their own window (`friends_window.rs`).
+
+use ui::widgets::EditMenu;
+use i18n::t;
+use crate::app::SteamApp;
+use client::Command;
+use egui::{Align, Align2, Layout, Margin, Rect, Sense, Stroke, Ui, vec2};
+use extensions::{Action, Env, Placement};
+use model::{Persona, PersonaState, art};
+use ui::theme::{Area, NavPosition, SearchPlace};
+use ui::{Theme, icons, widgets as w};
+
+#[path = "shell_client.rs"]
+mod like_client;
+#[path = "shell_order.rs"]
+mod order;
+
+/// The main window, laid out by the theme ([`ui::theme::Layout`]): the top
+/// bar (sections, friends, notifications, account, window buttons), the
+/// page's own bar, an optional left navigation column and status bar, and
+/// the page. `docs/themes.md` lists the
+/// options; `docs/redesign.md` describes the default layout.
+pub fn show(app: &mut SteamApp, ui: &mut Ui, actions: &mut Vec<Action>) {
+    let t = app.prefs.theme.clone();
+    let lay = t.layout.clone();
+    // The header and the bottom bar can be laid out like the official client's.
+    let (client_header, client_footer) = (t.is_client(Area::Header), t.is_client(Area::Footer));
+
+    egui::Panel::top("topbar")
+        .exact_size(if client_header { like_client::header_height(app, &t) } else { lay.top_bar_height })
+        .resizable(false)
+        .frame(egui::Frame::new())
+        .show(ui, |ui| {
+            bar_background(ui, &t, &t.components.top_bar, false);
+            if client_header { like_client::header(app, ui, &t, actions) } else { top_bar(app, ui, &t, actions) }
+        });
+
+    if lay.status_bar || client_footer {
+        let c = &t.components.status_bar;
+        egui::Panel::bottom("statusbar")
+            .exact_size(footer_height(&t))
+            .resizable(false)
+            .frame(egui::Frame::new().inner_margin(Margin::symmetric(t.padding_of(c).x as i8, 0)))
+            .show(ui, |ui| {
+                bar_background(ui, &t, c, true);
+                if client_footer { like_client::footer(app, ui, &t, actions) } else { status_bar(app, ui, &t) }
+            });
+    }
+
+    // The client's header always has the sections itself.
+    if lay.nav == NavPosition::Left && !client_header {
+        egui::Panel::left("nav")
+            .exact_size(lay.nav_width)
+            .resizable(false)
+            .frame(w::component_frame(&t, &t.components.sidebar).corner_radius(egui::CornerRadius::ZERO))
+            .show(ui, |ui| nav_column(app, ui, &t, actions));
+    }
+
+    if lay.page_bar && (!client_header || like_client::wants_page_bar(app, &t)) {
+        let c = &t.components.page_bar;
+        egui::Panel::top("pagebar")
+            .exact_size(lay.page_bar_height)
+            .resizable(false)
+            .frame(egui::Frame::new().inner_margin(Margin::symmetric(t.padding_of(c).x as i8, 0)))
+            .show(ui, |ui| {
+                bar_background(ui, &t, c, false);
+                page_bar(app, ui, &t, actions)
+            });
+    }
+
+    egui::CentralPanel::default().frame(egui::Frame::new().fill(t.bg)).show(ui, |ui| {
+        let page = app.prefs.page.clone();
+        // The area's background from the theme; pages draw on top.
+        w::paint_background(ui, &t, ui.max_rect(), section_of(&page));
+        // Offline: pages that need Steam say so instead.
+        if crate::offline_ui::page(app, ui, &page) {
+            return;
+        }
+        if page == "downloads" {
+            crate::offline_ui::downloads_notice(app, ui, &t);
+        }
+        let env = Env {
+            state: &app.state,
+            local: &app.local,
+            theme: &app.prefs.theme,
+            zoom: app.prefs.zoom,
+            client: &app.client,
+            actions: &mut *actions,
+        };
+        let page_rect = ui.max_rect();
+        if !app.registry.show_page(&page, ui, env) {
+            w::empty(ui, &t, icons::WARNING, "Page not found", &page);
+        }
+        // Right-click page context menu for Store and Community (#303) without
+        // placing ANY `ui.interact` rect over the page, so clicks, text
+        // selection, and cursor icons are never interfered with (#312, #313).
+        if matches!(page.as_str(), "store" | "community" | "hub" | "workshop") {
+            let menu_id = ui.scope_id().with("page-ctx-menu-pos");
+            let mut open_pos: Option<egui::Pos2> = ui.data(|d| d.get_temp(menu_id));
+            let (secondary, primary, esc, ptr_pos) = ui.input(|i| (i.pointer.secondary_clicked(), i.pointer.primary_clicked(), i.key_pressed(egui::Key::Escape), i.pointer.interact_pos()));
+            if secondary {
+                if let Some(pos) = ptr_pos.filter(|p| page_rect.contains(*p)) {
+                    let any_popup = egui::Popup::is_any_open(ui.ctx());
+                    if !any_popup {
+                        open_pos = Some(pos);
+                    }
+                }
+            }
+            if esc {
+                open_pos = None;
+            }
+            if let Some(pos) = open_pos {
+                let area = egui::Area::new(egui::Id::unique("page-ctx-menu-area"))
+                    .order(egui::Order::Foreground)
+                    .fixed_pos(pos)
+                    .show(ui.ctx(), |ui| {
+                        w::menu_panel(ui, &t, |ui| {
+                            ui.set_min_width(210.0);
+                            let url = page_url(&page, app.current_arg.as_deref());
+                            let back_on = !app.back.is_empty();
+                            if ui.add_enabled_ui(back_on, |ui| w::menu_item(ui, &t, icons::ARROW_LEFT, t!("Back"))).inner.clicked() {
+                                app.go_back();
+                                open_pos = None;
+                            }
+                            let fwd_on = !app.forward.is_empty();
+                            if ui.add_enabled_ui(fwd_on, |ui| w::menu_item(ui, &t, icons::ARROW_RIGHT, t!("Forward"))).inner.clicked() {
+                                app.go_forward();
+                                open_pos = None;
+                            }
+                            if let Some(url) = &url {
+                                ui.separator();
+                                if w::menu_item(ui, &t, icons::COPY, t!("Copy page URL")).clicked() {
+                                    ui.ctx().copy_text(url.clone());
+                                    let now = ui.ctx().input(|i| i.time);
+                                    app.toasts.push(crate::app::Toast {
+                                        title: t!("Copied page URL").into(),
+                                        body: String::new(),
+                                        until: now + 2.5,
+                                        avatar: None,
+                                        report_error: None,
+                                    });
+                                    open_pos = None;
+                                }
+                                if w::menu_item(ui, &t, icons::EXTERNAL, t!("Open in browser")).clicked() {
+                                    crate::links::open_http(url);
+                                    open_pos = None;
+                                }
+                            }
+                        });
+                    });
+                if primary && !area.response.rect.contains(ptr_pos.unwrap_or(egui::Pos2::ZERO)) {
+                    open_pos = None;
+                }
+            }
+            ui.data_mut(|d| {
+                if let Some(p) = open_pos {
+                    d.insert_temp(menu_id, p);
+                } else {
+                    d.remove::<egui::Pos2>(menu_id);
+                }
+            });
+        }
+    });
+}
+
+/// How tall the bar at the bottom is (0 without one).
+fn footer_height(t: &Theme) -> f32 {
+    match (t.is_client(Area::Footer), t.layout.status_bar) {
+        (true, _) => like_client::footer_height(t),
+        (false, true) => t.layout.status_bar_height,
+        (false, false) => 0.0,
+    }
+}
+
+/// A bar's fill from its component style, with its `border` color as a
+/// line along the edge that meets the page (`top` for a bar at the bottom).
+fn bar_background(ui: &Ui, t: &Theme, c: &ui::theme::Component, top: bool) {
+    let rect = ui.max_rect().expand2(vec2(t.padding_of(c).x, 0.0));
+    let look = t.look(c, Default::default());
+    w::paint_fill(ui, t, rect, egui::CornerRadius::ZERO, &look.fill);
+    if look.border.a() > 0 {
+        let y = if top { rect.top() + 0.5 } else { rect.bottom() - 0.5 };
+        ui.painter().hline(rect.x_range(), y, Stroke::new(1.0, look.border));
+    }
+}
+
+/// Font sizes in the shell follow the theme's body text size.
+fn sz(t: &Theme, px: f32) -> f32 {
+    (px * t.typography.body_m.size / 14.0 * 2.0).round() / 2.0
+}
+
+/// The main sections, in the design's order: Store, Community, you,
+/// Library, Downloads; then pages extensions add as main pages. Or in the
+/// order the user dragged them into. (id, label, icon)
+fn nav_items(app: &SteamApp) -> Vec<(String, String, String)> {
+    let pages = app.registry.pages();
+    let name = if app.state.persona_name.is_empty() { app.state.account.clone() } else { app.state.persona_name.clone() };
+    let mut tabs = Vec::new();
+    // Community is the Community home; the friends page ("community") is
+    // reached from the Friends button, not as a section.
+    let order = ["store", crate::builtin::community_home::PAGE, "profile", "library"];
+    for id in order {
+        if let Some(p) = pages.iter().find(|p| p.id == id && p.placement == Placement::Main) {
+            let label = if id == "profile" && !name.is_empty() { name.clone() } else { i18n::tr_dyn(&p.title) };
+            tabs.push((p.id.clone(), label, p.icon.clone()));
+        }
+    }
+    if pages.iter().any(|p| p.id == "downloads") {
+        tabs.push(("downloads".into(), t!("Downloads").to_string(), icons::DOWNLOAD.to_string()));
+    }
+    for p in pages.iter().filter(|p| p.placement == Placement::Main && !order.contains(&p.id.as_str()) && p.id != "community") {
+        tabs.push((p.id.clone(), i18n::tr_dyn(&p.title), p.icon.clone()));
+    }
+    order::arrange(&mut tabs, &app.prefs.section_order, |(id, _, _)| id);
+    tabs
+}
+
+/// The left navigation column (`nav = "left"`): the sections as rows with
+/// icons, then extension pages.
+fn nav_column(app: &mut SteamApp, ui: &mut Ui, t: &Theme, actions: &mut Vec<Action>) {
+    let current = current_section(app);
+    let c = &t.components.sidebar_item;
+    let fid = t.font_of(c);
+    let pad = t.padding_of(c).x;
+    let row = |ui: &mut Ui, icon: &str, label: &str, selected: bool| -> egui::Response {
+        let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), t.height_of(c, 40.0)), Sense::click());
+        let look = t.look(c, w::interact(ui, &resp, selected));
+        w::paint_box(ui, t, rect, c, &look, if selected { 1.0 } else { 0.0 });
+        w::icon_centered(ui.painter(), egui::pos2(rect.left() + pad + 9.0, rect.center().y), icon, fid.size + 3.0, look.icon);
+        ui.painter().text(egui::pos2(rect.left() + pad + 30.0, rect.center().y), Align2::LEFT_CENTER, label, fid.clone(), look.text);
+        resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+    };
+    ui.spacing_mut().item_spacing.y = t.spacing.xs;
+    for (id, label, icon) in nav_items(app) {
+        let r = row(ui, &icon, &label, current == section_of(&id));
+        if id == "downloads" {
+            if let Some((_, fraction, _)) = active_download(app) {
+                w::progress_ring(ui.painter(), t, egui::pos2(r.rect.right() - pad - 8.0, r.rect.center().y), 7.5, fraction);
+            }
+        }
+        if r.clicked() {
+            actions.push(Action::Navigate { page: id, arg: None });
+        }
+    }
+    let plugin_pages: Vec<_> = app.registry.pages().into_iter().filter(|p| p.placement == Placement::Apps).collect();
+    if !plugin_pages.is_empty() {
+        ui.add_space(t.spacing.md);
+        w::caption(ui, t, t!("Plugins"));
+        for p in plugin_pages {
+            if row(ui, &p.icon, &p.title, app.prefs.page == p.id).clicked() {
+                actions.push(Action::Navigate { page: p.id.clone(), arg: None });
+            }
+        }
+    }
+}
+
+/// The app-wide search box (your games, your friends, the store), in the
+/// page bar or the top bar as the theme says.
+fn global_search(app: &mut SteamApp, ui: &mut Ui, t: &Theme, actions: &mut Vec<Action>, width: f32, tall: bool) {
+    // Up and down move through the results while the field has the focus
+    // (taken before the field sees them).
+    if app.search_open && !app.search.trim().is_empty() {
+        let (down, up) = ui.input_mut(|i| (i.consume_key(egui::Modifiers::NONE, egui::Key::ArrowDown), i.consume_key(egui::Modifiers::NONE, egui::Key::ArrowUp)));
+        if down {
+            app.search_sel = Some(app.search_sel.map_or(0, |i| i + 1));
+        }
+        if up {
+            app.search_sel = app.search_sel.and_then(|i| i.checked_sub(1));
+        }
+    }
+    let before = app.search.clone();
+    let r = if tall { w::bar_search(ui, t, &mut app.search, t!("Search"), width) } else { w::search(ui, t, &mut app.search, t!("Search"), width) };
+    if app.search != before {
+        // New text, new results: start from the top again.
+        app.search_sel = None;
+    }
+    if r.has_focus() {
+        app.search_open = true;
+    }
+    // Enter opens the selected row, or searches the store.
+    let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+    if enter && !app.search.trim().is_empty() {
+        app.search_pick = Some(());
+        app.search_open = true;
+    }
+    if app.search_open && !app.search.trim().is_empty() {
+        search_results(app, ui.ctx(), r.rect, t, actions);
+    }
+}
+
+/// Which top-bar section a page belongs to, so the right one lights up
+/// (a game's community hub is part of Community, inventory of your profile).
+pub fn section_of(page: &str) -> &str {
+    match page {
+        "store" => "store",
+        "library" => "library",
+        "downloads" => "downloads",
+        "profile" | "inventory" => "profile",
+        "community" | "workshop" | "broadcast" | crate::builtin::community_home::PAGE => "community",
+        p if crate::builtin::hub::PAGES.contains(&p) => "community",
+        p => p,
+    }
+}
+
+/// Public Steam web URL corresponding to the active page, if any (#259).
+fn page_url(page: &str, arg: Option<&str>) -> Option<String> {
+    match page {
+        "store" => {
+            let arg = arg.unwrap_or_default();
+            Some(match (arg.strip_prefix("app:").and_then(|s| s.parse::<u32>().ok()), arg.strip_prefix("products:")) {
+                (Some(id), _) => format!("https://store.steampowered.com/app/{id}/"),
+                (_, Some(query)) => format!("https://store.steampowered.com/search/?{query}"),
+                _ => "https://store.steampowered.com/".into(),
+            })
+        }
+        "library" => arg.and_then(|s| s.parse::<u32>().ok()).map(|id| format!("https://store.steampowered.com/app/{id}/")),
+        "profile" => arg.and_then(|s| s.parse::<u64>().ok()).map(|id| format!("https://steamcommunity.com/profiles/{id}/")),
+        "hub" | "workshop" => arg.and_then(|s| s.parse::<u32>().ok()).map(|id| format!("https://steamcommunity.com/app/{id}/")),
+        "news" => arg.and_then(|s| s.parse::<u32>().ok()).map(|id| format!("https://store.steampowered.com/news/app/{id}")),
+        "community" => Some("https://steamcommunity.com/".into()),
+        "inventory" if arg.is_some_and(|a| a.starts_with("market")) => Some("https://steamcommunity.com/market/".into()),
+        "inventory" => Some("https://steamcommunity.com/my/inventory/".into()),
+        _ => None,
+    }
+}
+
+/// The open page's section; the Market (part of the inventory page) is
+/// Community's.
+fn current_section(app: &SteamApp) -> String {
+    if app.prefs.page == "inventory" && app.current_arg.as_deref().is_some_and(|a| a.starts_with("market")) {
+        return "community".into();
+    }
+    section_of(&app.prefs.page).to_string()
+}
+
+/// The top bar (Figma `333:2433` "client", the first 59 px): back and
+/// forward, the logo (the app menu), the main sections; on the right the
+/// friends and notifications buttons, the account, Help and View menus and
+/// the window buttons. The right side is laid out first so the sections
+/// always get what's left, spacing out as the window widens.
+fn top_bar(app: &mut SteamApp, ui: &mut Ui, t: &Theme, actions: &mut Vec<Action>) {
+    let full = ui.max_rect();
+    // Empty parts of the bar move the window (we draw our own title bar).
+    crate::chrome::drag_area(ui, full, true);
+    let wide = full.width() >= 1400.0;
+
+    let mut right = ui.new_child(egui::UiBuilder::new().max_rect(full).layout(Layout::right_to_left(Align::Center)));
+    {
+        let ui = &mut right;
+        ui.spacing_mut().item_spacing.x = 10.0;
+        crate::chrome::window_buttons(ui, t, t.layout.top_bar_height, true);
+        if !crate::chrome::system_frame() {
+            ui.add_space(4.0);
+        }
+        view_menu(app, ui, t, actions);
+        help_menu(app, ui, t, actions);
+        ui.add_space(8.0);
+        account_menu(app, ui, t, actions, wide);
+        notifications_button(app, ui, t, actions);
+        let unread = app.state.total_unread();
+        // Friends & Chat is its own window, like Steam's.
+        if w::bar_button(ui, t, icons::USERS, t!("Friends & Chat"), app.friends_window.open, unread).clicked() {
+            app.friends_window.raise();
+        }
+        crate::offline_ui::badge(app, ui, t);
+        if t.layout.search == SearchPlace::TopBar {
+            ui.add_space(t.spacing.sm);
+            let room = ui.available_width() - 420.0;
+            if room >= 160.0 {
+                global_search(app, ui, t, actions, room.min(300.0), false);
+            } else if w::icon_button(ui, t, icons::SEARCH, t!("Search"), false, 0).clicked() {
+                actions.push(Action::Navigate { page: "store".into(), arg: None });
+            }
+        }
+    }
+    let right_edge = right.min_rect().left() - 16.0;
+
+    let left_rect = Rect::from_min_max(full.min, egui::pos2(right_edge.max(full.left()), full.bottom()));
+    // The window is briefly small while it grows after sign-in: nothing
+    // fits on the left then (and laying it out would go negative).
+    if left_rect.width() < 160.0 {
+        return;
+    }
+    let mut left = ui.new_child(egui::UiBuilder::new().max_rect(left_rect).layout(Layout::left_to_right(Align::Center)));
+    let ui = &mut left;
+    ui.set_clip_rect(left_rect.intersect(ui.clip_rect()));
+    ui.spacing_mut().item_spacing.x = 0.0;
+    ui.add_space(t.padding_of(&t.components.top_bar).x.max(14.0));
+    crate::chrome::traffic_light_space(ui);
+    let back = !app.back.is_empty();
+    if nav_arrow(ui, t, icons::CARET_LEFT, t!("Back"), back).clicked() && back {
+        app.go_back();
+    }
+    let fwd = !app.forward.is_empty();
+    if nav_arrow(ui, t, icons::CARET_RIGHT, t!("Forward"), fwd).clicked() && fwd {
+        app.go_forward();
+    }
+    if let Some(url) = page_url(&app.prefs.page, app.current_arg.as_deref())
+        && w::icon_button(ui, t, icons::LINK, &i18n::tr_dyn("Copy page URL"), false, 0).clicked()
+    {
+        ui.ctx().copy_text(url.clone());
+        let now = ui.input(|i| i.time);
+        app.toast(now, i18n::tr_dyn("Copied page URL"), url);
+    }
+    ui.add_space(14.0);
+    app_menu(app, ui, t, actions);
+
+    // The sections across the bar, unless the theme puts them in a column
+    // on the left.
+    if t.layout.nav == NavPosition::Left {
+        return;
+    }
+    let pages = app.registry.pages();
+    let current = current_section(app);
+    let mut tabs: Vec<(String, String)> = nav_items(app).into_iter().map(|(id, label, _)| (id, label)).collect();
+    let plugin_pages: Vec<_> = pages.iter().filter(|p| p.placement == Placement::Apps).collect();
+    if !plugin_pages.is_empty() {
+        tabs.push((order::PLUGINS_MENU.into(), format!("{} {}", t!("Plugins"), icons::CARET_DOWN)));
+        order::arrange(&mut tabs, &app.prefs.section_order, |(id, _)| id);
+    }
+    let all: Vec<String> = tabs.iter().map(|(id, _)| id.clone()).collect();
+
+    // Spread the sections out: 66 px apart in the design, closer (and a
+    // size smaller) when the window is narrow.
+    let room = ui.available_width() - 8.0;
+    let section = &t.components.section_tab;
+    let family = t.font_of(section).family;
+    let pad = t.padding_of(section).x * 2.0;
+    let measure = |tabs: &[(String, String)], size: f32| -> f32 {
+        let caps = |l: &str| if section.uppercase { l.to_uppercase() } else { l.to_string() };
+        let width = |l: &str| ui.painter().layout_no_wrap(caps(l), egui::FontId::new(size, family.clone()), t.text).size().x + pad;
+        let mut sum: f32 = tabs.iter().map(|(_, l)| width(l)).sum();
+        if tabs.iter().any(|(id, _)| id == "downloads") {
+            sum += downloads_extra(app);
+        }
+        sum
+    };
+    let count = |tabs: &[(String, String)]| tabs.len() as f32;
+    let full_size = t.font_of(section).size;
+    let mut size = full_size;
+    let mut used = measure(&tabs, size);
+    if room - used < count(&tabs) * 22.0 {
+        size = (full_size * 0.82).round();
+        used = measure(&tabs, size);
+    }
+    // Still too narrow: your profile and Downloads are also in the account
+    // and View menus, so they go first (the open one stays).
+    for drop in ["profile", "downloads"] {
+        if room - used >= count(&tabs) * 14.0 {
+            break;
+        }
+        if current != drop {
+            tabs.retain(|(id, _)| id != drop);
+            used = measure(&tabs, size);
+        }
+    }
+    let count = count(&tabs) as usize;
+    let gap = ((room - used) / count.max(1) as f32).clamp(14.0, 66.0);
+
+    // Drag one to move it (the arrows and the logo aren't part of this).
+    let mut strip = order::Strip::new(ui);
+    for (id, label) in &tabs {
+        if ui.available_width() < gap + 40.0 {
+            break;
+        }
+        ui.add_space(gap);
+        let plugins = id == order::PLUGINS_MENU;
+        let open = if plugins { plugin_pages.iter().any(|p| p.id == app.prefs.page) } else { current == section_of(id) };
+        let r = strip.tab(ui, id, |ui| {
+            let r = w::section_tab_sized(ui, t, label, open, t.layout.top_bar_height, size).interact(Sense::click_and_drag());
+            if id == "downloads" { downloads_status(app, ui, t, r) } else { r }
+        });
+        if plugins {
+            egui::Popup::menu(&r).width(220.0).show(|ui| {
+                for p in &plugin_pages {
+                    if w::menu_item(ui, t, &p.icon, &p.title).clicked() {
+                        actions.push(Action::Navigate { page: p.id.clone(), arg: None });
+                    }
+                }
+            });
+            continue;
+        }
+        if r.clicked() {
+            actions.push(Action::Navigate { page: id.clone(), arg: None });
+        }
+        if strip.dragging() {
+            close_section_menu(ui, id);
+        } else {
+            section_menu(app, ui, t, id, &r, actions);
+        }
+    }
+    if let Some(order) = strip.finish(ui, &app.prefs.section_order, &all) {
+        app.prefs.section_order = order;
+    }
+}
+
+/// The menu that drops down while the pointer is on a top-bar section
+/// (Figma `18:295`, `18:798`, `18:847`, `18:894`): shortcuts into it.
+fn section_menu(app: &mut SteamApp, ui: &mut Ui, t: &Theme, section: &str, tab: &egui::Response, actions: &mut Vec<Action>) {
+    // (icon, label, page, argument)
+    let items: Vec<(&str, String, &str, Option<&str>)> = match section {
+        "store" => vec![
+            (icons::HOUSE, t!("Home").into(), "store", None),
+            (icons::SLIDERS, t!("Browse|store").into(), "store", Some("browse")),
+            (icons::STACK, t!("Discovery queue").into(), "store", Some("discovery")),
+            (icons::HEART, t!("Wishlist").into(), "store", Some("wishlist")),
+            (icons::CART, t!("Cart").into(), "store", Some("cart")),
+        ],
+        "community" | crate::builtin::community_home::PAGE => vec![
+            (icons::HOUSE, t!("Home").into(), crate::builtin::community_home::PAGE, None),
+            (icons::USERS, t!("Friends activity").into(), crate::builtin::community_home::PAGE, Some("friends")),
+            (icons::CHATS, t!("Discussions").into(), crate::builtin::community_home::PAGE, Some("discussions")),
+            (icons::CUBE, t!("Workshop").into(), "workshop", None),
+            (icons::STOREFRONT, t!("Market").into(), "inventory", Some("market")),
+            (icons::MONITOR, t!("Broadcasts").into(), crate::builtin::community_home::PAGE, Some("broadcasts")),
+        ],
+        "profile" => vec![
+            (icons::USERS, t!("Activity").into(), crate::builtin::community_home::PAGE, Some("friends")),
+            (icons::USER_CIRCLE, t!("Profile").into(), "profile", None),
+            (icons::USERS, t!("Friends").into(), "profile", Some("friends")),
+            (icons::USERS, t!("Groups").into(), "profile", Some("groups")),
+            (icons::IMAGE, t!("Content").into(), "profile", Some("screenshots")),
+            (icons::MEDAL, t!("Badges").into(), "profile", Some("badges")),
+            (icons::BACKPACK, t!("Inventory").into(), "inventory", None),
+            (icons::PAINT, t!("Edit profile").into(), "profile", Some("edit")),
+        ],
+        "library" => vec![
+            (icons::HOUSE, t!("Home").into(), "library", None),
+            (icons::DOWNLOAD, t!("Downloads").into(), "downloads", None),
+            (icons::KEY, t!("Activate a product…").into(), "", None),
+        ],
+        _ => return,
+    };
+    let id = section_menu_id(section);
+    let Some(area) = hover_popup(ui, id, t, tab, |ui| {
+        let mut picked = None;
+        for (icon, label, page, arg) in &items {
+            if w::menu_item(ui, t, icon, label).clicked() {
+                picked = Some((page.to_string(), arg.map(String::from)));
+            }
+        }
+        picked
+    }) else {
+        return;
+    };
+    if let Some((page, arg)) = area {
+        if page.is_empty() {
+            app.activate = Some(Default::default());
+        } else {
+            actions.push(Action::Navigate { page, arg });
+        }
+        // Closed until the pointer leaves the tab and the menu.
+        ui.data_mut(|d| d.insert_temp(id.with("dismissed"), true));
+    }
+}
+
+fn section_menu_id(section: &str) -> egui::Id {
+    egui::Id::unique(("section-menu", section))
+}
+
+/// Close a section's menu until the pointer leaves the section.
+fn close_section_menu(ui: &Ui, section: &str) {
+    let id = section_menu_id(section);
+    ui.data_mut(|d| {
+        d.remove::<Rect>(id.with("rect"));
+        d.insert_temp(id.with("dismissed"), true);
+    });
+}
+
+/// How long the pointer rests on a section before its menu opens, in seconds.
+const HOVER_PAUSE: f64 = 0.15;
+
+/// A menu shown while the pointer is on `anchor` or on the menu itself,
+/// opening after a short pause (so passing over doesn't flash it), right
+/// under the anchor. `None` while closed; else what `add` returned.
+///
+/// Resting beside the anchor, on the next section, closes it after that same
+/// pause, just as the next section's own menu opens.
+fn hover_popup<R>(ui: &mut Ui, id: egui::Id, theme: &Theme, anchor: &egui::Response, add: impl FnOnce(&mut Ui) -> R) -> Option<R> {
+    let now = ui.input(|i| i.time);
+    let pointer = ui.input(|i| i.pointer.hover_pos());
+    let popup_rect: Option<Rect> = ui.data(|d| d.get_temp(id.with("rect")));
+    let over_anchor = pointer.is_some_and(|p| anchor.rect.contains(p)) && anchor.hovered();
+    // On the menu, or on the way to it: under the anchor's row, or in the
+    // anchor's own column.
+    let near_popup = pointer.zip(popup_rect).is_some_and(|(p, r)| {
+        let reach = r.expand(4.0).union(anchor.rect);
+        reach.contains(p) && (p.y > anchor.rect.bottom() || anchor.rect.x_range().contains(p.x))
+    });
+    // Beside the anchor, above the menu: on another section, maybe only
+    // passing over its corner on the way down to the menu.
+    let beside = pointer.zip(popup_rect).is_some_and(|(p, r)| r.expand(4.0).x_range().contains(p.x) && anchor.rect.y_range().contains(p.y));
+    let passing = !over_anchor && !near_popup && beside && {
+        let since: f64 = ui.data_mut(|d| *d.get_temp_mut_or_insert_with(id.with("beside"), || now));
+        now - since < HOVER_PAUSE
+    };
+    if over_anchor || near_popup {
+        ui.data_mut(|d| d.remove::<f64>(id.with("beside")));
+    }
+    let dismissed: bool = ui.data(|d| d.get_temp(id.with("dismissed"))).unwrap_or(false);
+    if !over_anchor && !near_popup && !passing {
+        ui.data_mut(|d| {
+            d.remove::<f64>(id);
+            d.remove::<f64>(id.with("beside"));
+            d.remove::<Rect>(id.with("rect"));
+            d.remove::<bool>(id.with("dismissed"));
+        });
+        return None;
+    }
+    // Another menu (a click-open popup) takes precedence.
+    if dismissed || egui::Popup::is_any_open(ui.ctx()) {
+        return None;
+    }
+    let since: f64 = ui.data_mut(|d| *d.get_temp_mut_or_insert_with(id, || now));
+    if now - since < HOVER_PAUSE && popup_rect.is_none() {
+        ui.ctx().request_repaint_after(std::time::Duration::from_millis(60));
+        return None;
+    }
+    let v = ui.visuals().clone();
+    // Place cleanly below the trigger (and below the active tab underline in
+    // the client header), clamped inside the window width (#317).
+    let gap = if theme.is_client(Area::Header) { theme.px(10.0) } else { 2.0 };
+    let menu_w = 200.0;
+    let screen = ui.ctx().content_rect();
+    let pos_x = anchor.rect.left().clamp(screen.left() + 4.0, (screen.right() - menu_w - 16.0).max(screen.left() + 4.0));
+    let pos = egui::pos2(pos_x, anchor.rect.bottom() + gap);
+    let area = egui::Area::new(id.with("area")).order(egui::Order::Foreground).fixed_pos(pos).show(ui.ctx(), |ui| {
+        egui::Frame::menu(ui.style()).fill(v.window_fill).show(ui, |ui| {
+            ui.set_min_width(menu_w);
+            add(ui)
+        })
+        .inner
+    });
+    ui.data_mut(|d| d.insert_temp(id.with("rect"), area.response.rect));
+    ui.ctx().request_repaint_after(std::time::Duration::from_millis(if passing { 60 } else { 150 }));
+    Some(area.inner)
+}
+
+/// The back and forward arrows at the far left of the top bar.
+fn nav_arrow(ui: &mut Ui, t: &Theme, icon: &str, tip: &str, enabled: bool) -> egui::Response {
+    // The theme's icon button; dimmed while there's nowhere to go.
+    let c = &t.components.icon_button;
+    let (rect, resp) = ui.allocate_exact_size(vec2(t.dense(30.0), t.dense(34.0)), Sense::click());
+    let mut s = w::interact(ui, &resp, false);
+    s.disabled = !enabled;
+    if !enabled {
+        s.hover = 0.0;
+        s.pressed = false;
+    }
+    let look = t.look(c, s);
+    w::paint_box(ui, t, rect, c, &look, 0.0);
+    w::icon_centered(ui.painter(), rect.center(), icon, 17.0, look.icon);
+    let resp = resp.on_hover_text(tip);
+    if enabled { resp.on_hover_cursor(egui::CursorIcon::PointingHand) } else { resp }
+}
+
+/// The current download, if any.
+fn active_status(app: &SteamApp) -> Option<&model::DownloadStatus> {
+    app.state.downloads.values().find(|d| !matches!(d.phase, model::DownloadPhase::Done | model::DownloadPhase::Failed))
+}
+
+/// The current download, if any: (app, fraction done, paused).
+fn active_download(app: &SteamApp) -> Option<(model::AppId, f32, bool)> {
+    active_status(app).map(|d| (d.app_id, d.fraction(), d.paused))
+}
+
+/// How fast the current download comes in and is written to disk, for
+/// tooltips; nothing while it's paused or only checking files.
+fn download_speeds(app: &SteamApp) -> Option<String> {
+    let d = active_status(app).filter(|d| !d.paused && !d.verifying())?;
+    Some(t!("Network {net}/s · Disk {disk}/s", net = ui::bytes(d.speed), disk = ui::bytes(d.disk_speed)))
+}
+
+/// Room the download ring and percentage take after "DOWNLOADS".
+fn downloads_extra(app: &SteamApp) -> f32 {
+    if active_download(app).is_some() { 56.0 } else { 0.0 }
+}
+
+/// The ring and percentage after "DOWNLOADS" while something downloads
+/// (Figma `383:10133`), with what's going on as the tab's tooltip.
+fn downloads_status(app: &SteamApp, ui: &mut Ui, t: &Theme, tab: egui::Response) -> egui::Response {
+    let waiting = app.state.download_queue.len();
+    let Some((id, fraction, paused)) = active_download(app) else {
+        return if waiting > 0 { tab.on_hover_text(t!("{n} queued", n = waiting)) } else { tab };
+    };
+    let (rect, resp) = ui.allocate_exact_size(vec2(56.0, t.layout.top_bar_height), Sense::click_and_drag());
+    let c = egui::pos2(rect.left() + 4.0 + 7.5, rect.center().y);
+    w::progress_ring(ui.painter(), t, c, 7.5, fraction);
+    let pct = format!("{:.0}%", fraction * 100.0);
+    ui.painter().text(egui::pos2(c.x + 7.5 + 4.0, c.y), Align2::LEFT_CENTER, pct, w::font_bold(sz(&t, 13.0)), if paused { t.text_dim } else { t.accent });
+    let name = app.state.app_name(id).unwrap_or("").to_string();
+    let pct = format!("{:.0}", fraction * 100.0);
+    let mut tip = if paused { t!("{game}: paused at {pct}%", game = name, pct = pct) } else { t!("{game}: {pct}%", game = name, pct = pct) };
+    if let Some(speeds) = download_speeds(app) {
+        tip = format!("{tip}\n{speeds}");
+    }
+    if waiting > 1 {
+        tip = format!("{tip}\n{}", t!("+{n} queued", n = waiting - 1));
+    }
+    if !app.state.online() {
+        tip = format!("{tip} {}", t!("· paused while offline"));
+    }
+    let both = tab.union(resp.on_hover_cursor(egui::CursorIcon::PointingHand));
+    both.on_hover_text(tip)
+}
+
+/// The bar under the top bar: the page's own (tabs, search, view buttons)
+/// when it has one, else the app-wide search.
+fn page_bar(app: &mut SteamApp, ui: &mut Ui, t: &Theme, actions: &mut Vec<Action>) {
+    let page = app.prefs.page.clone();
+    let rect = ui.max_rect();
+    let mut bar = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(Layout::left_to_right(Align::Center)));
+    let env = Env {
+        state: &app.state,
+        local: &app.local,
+        theme: &app.prefs.theme,
+        zoom: app.prefs.zoom,
+        client: &app.client,
+        actions: &mut *actions,
+    };
+    if app.registry.show_page_bar(&page, &mut bar, env) {
+        return;
+    }
+    // One search box for everything: your games, your friends, the store.
+    if t.layout.search != SearchPlace::PageBar {
+        return;
+    }
+    let ui = &mut bar;
+    let width = (ui.available_width() - 10.0).min(374.0);
+    if width >= 120.0 {
+        global_search(app, ui, t, actions, width, true);
+    }
+}
+
+/// A menu in the top bar shown as dim text with a caret ("View ▾").
+fn text_menu_button(ui: &mut Ui, t: &Theme, label: &str, caret: bool) -> egui::Response {
+    // The theme's ghost button, small: dim text, a fill and brighter text
+    // under the pointer.
+    let mut c = t.components.button_ghost.clone();
+    c.padding[0] = 8.0;
+    let text = if caret { format!("{label} {}", icons::CARET_DOWN) } else { label.to_string() };
+    let font = egui::FontId::new(sz(t, 15.0), t.font_of(&c).family);
+    w::text_box(ui, t, &c, None, &text, false, t.dense(32.0), Some(font))
+}
+
+/// "View": other windows and places, like Steam's View menu.
+fn view_menu(app: &mut SteamApp, ui: &mut Ui, t: &Theme, actions: &mut Vec<Action>) {
+    let r = text_menu_button(ui, t, t!("View|menu"), true);
+    egui::Popup::menu(&r).width(240.0).show(|ui| {
+        let item = |ui: &mut Ui, icon: &str, label: &str| w::menu_item(ui, t, icon, label).clicked();
+        if item(ui, icons::MONITOR, t!("Big Picture mode")) {
+            app.bigpicture.enter(ui.ctx());
+        }
+        w::menu_line(ui, t);
+        for (icon, label, page) in [
+            (icons::STORE, t!("Store"), "store"),
+            (icons::BOOKS, t!("Library"), "library"),
+            (icons::USERS, t!("Community"), crate::builtin::community_home::PAGE),
+            (icons::DOWNLOAD, t!("Downloads"), "downloads"),
+            (icons::BACKPACK, t!("Inventory"), "inventory"),
+            (icons::CAMERA, t!("Screenshots"), crate::builtin::screenshots::PAGE),
+        ] {
+            if item(ui, icon, &label) {
+                actions.push(Action::Navigate { page: page.into(), arg: None });
+            }
+        }
+        if item(ui, icons::CHATS, t!("Friends & Chat")) {
+            app.friends_window.raise();
+        }
+        w::menu_line(ui, t);
+        if item(ui, icons::GEAR, t!("Settings")) {
+            actions.push(Action::Navigate { page: "settings".into(), arg: None });
+        }
+    });
+}
+
+/// "Help": support, updates, and diagnostics.
+fn help_menu(app: &mut SteamApp, ui: &mut Ui, t: &Theme, actions: &mut Vec<Action>) {
+    let r = text_menu_button(ui, t, t!("Help|menu"), false);
+    egui::Popup::menu(&r).width(280.0).show(|ui| {
+        if w::menu_item(ui, t, icons::INFO, t!("Steam Support")).clicked() {
+            actions.push(Action::Navigate { page: "support".into(), arg: None });
+        }
+        // Like Steam's "Check for Steam Client Updates…".
+        if w::menu_item(ui, t, icons::REFRESH, t!("Check for RuSteamTools updates…")).clicked() {
+            crate::updater::check(ui.ctx().clone(), true);
+        }
+        if w::menu_item(ui, t, icons::WARNING, t!("Report an issue…")).clicked() {
+            app.open_report(String::new());
+            egui::Popup::close_all(ui.ctx());
+        }
+        if w::menu_item(ui, t, icons::FOLDER, t!("Open logs folder")).clicked() {
+            if let Some(dir) = crate::diagnostics::logs_dir() {
+                let _ = std::fs::create_dir_all(&dir);
+                local::open_folder(&dir);
+            }
+            egui::Popup::close_all(ui.ctx());
+        }
+    });
+}
+
+/// Icon and plain-language text for a notification. Covers every type
+/// Steam defines (ESteamNotificationType).
+pub fn notification_text(state: &client::State, n: &model::Notification) -> (&'static str, String) {
+    let who = || n.from.map(|id| state.persona(id).name).filter(|s| !s.is_empty()).unwrap_or_else(|| t!("Someone").to_string());
+    let game_of = |id: Option<model::AppId>| id.filter(|a| *a != 0 && *a != 753).and_then(|a| state.app_name(a).map(String::from)).or_else(|| n.text.clone());
+    let game = |id: Option<model::AppId>| game_of(id).unwrap_or_else(|| t!("a game").to_string());
+    let s = |x: &str| x.to_string();
+    let (icon, text) = match n.kind {
+        1 => (icons::BELL, t!("Test notification").to_string()),
+        2 => match game_of(n.app_id) {
+            Some(g) if n.from.is_some() => (icons::GIFT, t!("{name} sent you {game} as a gift", name = who(), game = g)),
+            Some(g) => (icons::GIFT, t!("You received {game} as a gift", game = g)),
+            None if n.from.is_some() => (icons::GIFT, t!("{name} sent you a gift", name = who())),
+            None => (icons::GIFT, s(t!("You received a gift"))),
+        },
+        3 if n.from == Some(state.steam_id) || n.from.is_none() => (icons::CHAT, s(t!("New comment on your profile"))),
+        3 => (icons::CHAT, t!("{name} replied in a discussion you follow", name = who())),
+        4 if n.app_id == Some(753) && n.source_app.is_some_and(|a| a != 0) => (icons::BACKPACK, t!("New item from {game}", game = game(n.source_app))),
+        4 if n.app_id == Some(753) => (icons::BACKPACK, s(t!("New item in your Steam inventory"))),
+        4 => (icons::BACKPACK, t!("New item in your {game} inventory", game = game(n.app_id))),
+        5 => (icons::USER_PLUS, t!("{name} sent you a friend request", name = who())),
+        6 => (icons::TAG, s(t!("A big Steam sale has started"))),
+        7 => (icons::DOWNLOAD, t!("{game} is ready to preload", game = game(n.app_id))),
+        8 => (icons::HEART, t!("{game} from your wishlist is on sale", game = game(n.app_id))),
+        9 => (icons::SWAP, t!("{name} sent you a trade offer", name = who())),
+        10 => (icons::BELL, n.text.clone().unwrap_or_else(|| s(t!("New Steam notification")))),
+        11 => (icons::INFO, s(t!("Steam Support replied to your request"))),
+        12 => (icons::CONTROLLER, t!("It's your turn in {game}", game = game(n.app_id))),
+        13 => (icons::CHATS, t!("New message from {name}", name = who())),
+        14 => (icons::SHIELD, s(t!("You have a message from Steam moderators"))),
+        15 => (icons::USERS_THREE, t!("{name} asked to use a feature", name = who())),
+        16 => (icons::USERS_THREE, t!("{name} invited you to their Steam Family", name = who())),
+        17 => (icons::CART, t!("{name} asked you to buy {game}", name = who(), game = game(n.app_id))),
+        18 => (icons::CLOCK, t!("{name} asked for more playtime", name = who())),
+        19 => (icons::CART, t!("Your request to buy {game} was answered", game = game(n.app_id))),
+        20 => (icons::USERS_THREE, s(t!("Your feature request was answered"))),
+        21 => (icons::CLOCK, s(t!("Your playtime request was answered"))),
+        22 => (icons::BOOKS, t!("{game} was added to your library", game = game(n.app_id))),
+        23 => (icons::SEND, s(t!("Sent to your phone"))),
+        24 => (icons::CAMERA, t!("Your {game} clip is ready", game = game(n.app_id))),
+        25 => (icons::KEY, s(t!("Someone is signing in to your account. Check the Steam Mobile app."))),
+        26 => (icons::SHIELD, s(t!("Something is waiting for you to confirm in the Steam Mobile app"))),
+        27 => (icons::CALENDAR, t!("{game} has a new event", game = game(n.app_id))),
+        28 => (icons::CONTROLLER, t!("You're invited to the {game} playtest", game = game(n.app_id))),
+        29 => (icons::WARNING, s(t!("A trade was reversed"))),
+        30 => (icons::SHIELD, s(t!("Steam took action on content you reported"))),
+        _ => (icons::BELL, n.text.clone().unwrap_or_else(|| s(t!("New Steam notification")))),
+    };
+    // "{game} ..." can open with the lowercase fallback "a game".
+    let mut chars = text.chars();
+    let text = chars.next().map(|c| c.to_uppercase().chain(chars).collect()).unwrap_or(text);
+    (icon, text)
+}
+
+/// Where clicking a notification takes you.
+fn open_notification(state: &client::State, n: &model::Notification, actions: &mut Vec<Action>) {
+    let nav = |page: &str, arg: Option<String>| Action::Navigate { page: page.into(), arg };
+    let web = |url: String| {
+        crate::links::open_http(&url);
+    };
+    let me = state.steam_id;
+    let app = n.app_id.filter(|a| *a != 0 && *a != 753);
+    match n.kind {
+        2 => actions.push(nav("inventory", Some("gifts".into()))),
+        3 => actions.push(nav("profile", Some(me.to_string()))),
+        4 => actions.push(nav("inventory", Some(format!("{me}/{}", n.app_id.unwrap_or(753))))),
+        5 => actions.push(match n.from {
+            Some(id) => nav("profile", Some(id.to_string())),
+            None => nav("friends", Some("invites".into())),
+        }),
+        13 => {
+            if let Some(id) = n.from {
+                actions.push(Action::OpenChat(id));
+            }
+        }
+        6 => actions.push(nav("store", None)),
+        7 | 12 | 22 | 24 => actions.push(nav("library", app.map(|a| a.to_string()))),
+        8 | 27 | 28 => actions.push(nav("store", app.map(|a| format!("app:{a}")))),
+        9 | 29 => actions.push(nav("inventory", Some("trades".into()))),
+        11 => actions.push(nav("support", n.ticket.as_ref().map(|t| format!("ticket:{t}")))),
+        15..=21 => web("https://store.steampowered.com/account/familymanagement".into()),
+        _ => {}
+    }
+}
+
+/// The picture for a notification: which game it's about or who sent it,
+/// with the kind of notification as a small badge, like Steam's.
+fn notification_picture(ui: &Ui, t: &Theme, state: &client::State, n: &model::Notification, icon: &str, rect: Rect) {
+    let radius = egui::CornerRadius::same(6);
+    let game = match n.kind {
+        4 if n.app_id == Some(753) => n.source_app,
+        _ => n.app_id,
+    }
+    .filter(|a| *a != 0 && *a != 753);
+    let person = n.from.filter(|id| *id != state.steam_id);
+    // People first where the person is the point; the game otherwise.
+    let person_first = matches!(n.kind, 3 | 5 | 9 | 13 | 15 | 16 | 18);
+    let draw_person = |id: u64| w::paint_cover(ui, rect, &art::avatar(state.persona(id).avatar_hash.as_deref()), radius);
+    // Portrait library art crops well to a square; fall back to the header.
+    let draw_game = |app: model::AppId| w::paint_cover(ui, rect, &art::capsule(app), radius) || w::paint_cover(ui, rect, &art::header(app), radius);
+    let drawn = match (person, game) {
+        (Some(p), _) if person_first => draw_person(p),
+        (_, Some(g)) => draw_game(g),
+        (Some(p), None) => draw_person(p),
+        (None, None) => false,
+    };
+    let p = ui.painter();
+    if !drawn {
+        p.rect_filled(rect, radius, t.raised);
+        p.text(rect.center(), Align2::CENTER_CENTER, icon, w::font(sz(&t, 20.0)), if n.read { t.text_dim } else { t.accent });
+        return;
+    }
+    // Kind badge in the corner.
+    let c = rect.right_bottom() - vec2(3.0, 3.0);
+    p.circle_filled(c, 10.0, t.chrome);
+    p.circle_filled(c, 8.5, if n.read { t.raised } else { t.accent });
+    p.text(c, Align2::CENTER_CENTER, icon, w::font(sz(&t, 10.5)), if n.read { t.text_dim } else { t.on_accent });
+}
+
+/// The kind of a notification in a word, above it (Figma "notifications"
+/// `766:10159`: "Community", …).
+fn notification_category(kind: i32) -> &'static str {
+    match kind {
+        2 => t!("Gifts"),
+        3 | 13 => t!("Community"),
+        4 | 24 => t!("Items"),
+        5 => t!("Friends"),
+        6 | 8 | 17 | 19 => t!("Store"),
+        7 | 22 | 12 | 27 | 28 => t!("Games"),
+        9 | 29 => t!("Trades"),
+        15 | 16 | 18 | 20 | 21 => t!("Family"),
+        11 | 14 | 23 | 25 | 26 | 30 => t!("Account"),
+        _ => t!("Other"),
+    }
+}
+
+/// Filter out notifications cleared with "Clear all" so both the bell badge
+/// and popup stay in sync across restarts.
+pub(crate) fn visible_notifications(app: &SteamApp, data: &model::Notifications) -> model::Notifications {
+    let cutoff = app.prefs.cleared_notifications_at;
+    if cutoff == 0 {
+        return data.clone();
+    }
+    let items: Vec<model::Notification> = data.items.iter().filter(|n| n.time > cutoff).cloned().collect();
+    let hidden_unread = data.items.iter().filter(|n| n.time <= cutoff && !n.read).count() as u32;
+    model::Notifications {
+        unread: data.unread.saturating_sub(hidden_unread),
+        items,
+        ..data.clone()
+    }
+}
+
+/// The bell: Steam notifications with an unread badge (Figma
+/// "notifications" `766:10159`).
+fn notifications_button(app: &mut SteamApp, ui: &mut Ui, t: &Theme, actions: &mut Vec<Action>) {
+    let Some(raw) = app.state.notifications.as_ref() else { return };
+    let data = visible_notifications(app, raw);
+    let waiting = data.pending_gifts + data.pending_friends + data.confirmations;
+    let chat_unread = app.state.total_unread() as u32;
+    let badge = (data.unread + waiting + chat_unread) as usize;
+    let r = w::bar_button(ui, t, icons::BELL, t!("Notifications"), false, badge);
+    notifications_popup(app, t, actions, data, &r);
+}
+
+/// The list the bell opens, under its button `r`.
+fn notifications_popup(app: &mut SteamApp, t: &Theme, actions: &mut Vec<Action>, mut data: model::Notifications, r: &egui::Response) {
+    data.items.sort_by_key(|n| std::cmp::Reverse(n.time));
+    egui::Popup::from_toggle_button_response(r).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).width(t.dense(338.0)).show(|ui| {
+        ui.with_layout(Layout::top_down(Align::Min), |ui| {
+            let pad = t.spacing.md + t.spacing.sm;
+            egui::Frame::new().inner_margin(egui::Margin::same((pad - t.padding_of(&t.components.menu).x).max(0.0) as i8)).show(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = pad;
+                ui.horizontal(|ui| {
+                    ui.label(w::heading_s(t, t!("Notifications"), t.text));
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        ui.spacing_mut().item_spacing.x = t.spacing.sm;
+                        if w::icon_box(ui, t, icons::GEAR, t!("Notification settings"), false).clicked() {
+                            actions.push(Action::Navigate { page: "settings".into(), arg: Some("notifications".into()) });
+                            egui::Popup::close_all(ui.ctx());
+                        }
+                        ui.add_enabled_ui(!data.items.is_empty(), |ui| {
+                            if w::icon_box(ui, t, icons::TRASH, t!("Clear all"), false).clicked() {
+                                let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+                                let newest = data.items.iter().map(|n| n.time).max().unwrap_or(0);
+                                app.prefs.cleared_notifications_at = app.prefs.cleared_notifications_at.max(newest).max(now);
+                                if data.unread > 0 {
+                                    app.client.send(Command::MarkNotificationsRead { ids: vec![] });
+                                }
+                            }
+                        });
+                        ui.add_enabled_ui(data.unread > 0, |ui| {
+                            if w::icon_box(ui, t, icons::CHECK, t!("Mark all as read"), false).clicked() {
+                                app.client.send(Command::MarkNotificationsRead { ids: vec![] });
+                            }
+                        });
+                    });
+                });
+                // Things waiting for you, like the summary rows in Steam's bell.
+                let mut summary = Vec::new();
+                if data.pending_gifts > 0 {
+                    summary.push((icons::GIFT, t!("{n} gifts waiting for you", n = data.pending_gifts), 2));
+                }
+                if data.pending_friends > 0 {
+                    summary.push((icons::USER_PLUS, t!("{n} friend requests", n = data.pending_friends), 5));
+                }
+                if data.confirmations > 0 {
+                    summary.push((icons::SHIELD, t!("{n} confirmations waiting in the Steam Mobile app", n = data.confirmations), 26));
+                }
+                for (icon, text, kind) in summary {
+                    if w::menu_item_tinted(ui, t, icon, &text, Some(t.accent)).clicked() {
+                        let row = model::Notification { kind, ..Default::default() };
+                        open_notification(&app.state, &row, actions);
+                        egui::Popup::close_all(ui.ctx());
+                    }
+                }
+                // Unread chat messages right at the top, like Steam.
+                let mut unread_chats: Vec<(model::SteamId, usize)> = app.state.unread.iter().filter(|(_, n)| **n > 0).map(|(id, n)| (*id, *n)).collect();
+                unread_chats.sort_by(|a, b| b.1.cmp(&a.1));
+                for (friend_id, count) in unread_chats.iter().take(5) {
+                    let who = app.state.persona(*friend_id).name;
+                    let text = t!("{name}: {n} unread", name = who, n = count);
+                    if w::menu_item_tinted(ui, t, icons::CHAT, &text, Some(t.accent)).clicked() {
+                        actions.push(Action::OpenChat(*friend_id));
+                        actions.push(Action::MarkRead(*friend_id));
+                        egui::Popup::close_all(ui.ctx());
+                    }
+                }
+                if data.items.is_empty() && unread_chats.is_empty() {
+                    ui.label(w::body_m(t, t!("You're all caught up."), t.text_faint));
+                    return;
+                }
+                // As tall as the window allows, up to the design's height.
+                let room = ui.ctx().content_rect().bottom() - ui.cursor().top() - t.spacing.xl;
+                let tall = t.dense(440.0).min(room).max(t.dense(160.0));
+                egui::ScrollArea::vertical().max_height(tall).min_scrolled_height(tall).show(ui, |ui| {
+                    ui.spacing_mut().item_spacing.y = t.spacing.sm;
+                    for n in data.items.iter().take(40) {
+                        if notification_row(ui, t, &app.state, n) {
+                            if !n.read {
+                                app.client.send(Command::MarkNotificationsRead { ids: vec![n.id] });
+                            }
+                            open_notification(&app.state, n, actions);
+                            egui::Popup::close_all(ui.ctx());
+                        }
+                    }
+                });
+            });
+        });
+    });
+}
+
+/// One notification (`notification`): its kind in a word with the unread
+/// dot, then what happened (two lines at most) and when. True when clicked.
+fn notification_row(ui: &mut Ui, t: &Theme, state: &client::State, n: &model::Notification) -> bool {
+    let c = &t.components.notification;
+    let pad = t.padding_of(c);
+    let (icon, text) = notification_text(state, n);
+    let width = ui.available_width();
+    let pic = t.dense(32.0);
+    let body_w = (width - pad.x * 2.0 - pic - t.spacing.sm).max(40.0);
+    let mut job = egui::text::LayoutJob::simple(text.clone(), t.typography.body_m.font(), t.text, body_w);
+    job.wrap.max_rows = 2;
+    job.wrap.overflow_character = Some('…');
+    let galley = ui.painter().layout_job(job);
+    let head = t.typography.body_m.size + t.spacing.xs * 2.0;
+    let foot = t.typography.body_s.size + t.spacing.xs;
+    let h = pad.y * 2.0 + head + galley.size().y + foot;
+    let (rect, resp) = ui.allocate_exact_size(vec2(width, h), Sense::click());
+    if ui.is_rect_visible(rect) {
+        let look = t.look(c, w::interact(ui, &resp, !n.read));
+        w::paint_box(ui, t, rect, c, &look, 0.0);
+        let text_color = if n.read { t.text_dim } else { look.text };
+        notification_picture(ui, t, state, n, icon, Rect::from_min_size(rect.min + pad, vec2(pic, pic)));
+        let x = rect.left() + pad.x + pic + t.spacing.sm;
+        let p = ui.painter();
+        p.text(egui::pos2(x, rect.top() + pad.y + head / 2.0), Align2::LEFT_CENTER, notification_category(n.kind), t.typography.body_m.font(), look.text);
+        if !n.read {
+            p.circle_filled(egui::pos2(rect.right() - pad.x - t.spacing.xs, rect.top() + pad.y + head / 2.0), t.dense(5.5), look.icon);
+        }
+        p.galley(egui::pos2(x, rect.top() + pad.y + head), galley, text_color);
+        p.text(egui::pos2(x, rect.bottom() - pad.y), Align2::LEFT_BOTTOM, ui::ago(n.time), t.typography.body_s.font(), t.text_faint);
+    }
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(text).clicked()
+}
+
+/// The wallet side menu of the account menu: money on its way, and what
+/// you can do with the wallet.
+fn wallet_section(ui: &mut Ui, t: &Theme, pending: i64, currency: i32, actions: &mut Vec<Action>) {
+    let nav = |page: &str, arg: &str| Action::Navigate { page: page.into(), arg: Some(arg.into()) };
+    if pending > 0 {
+        // What "pending" means, on hover: the menu stays short.
+        let note = t!("Money from recent Market sales or refunds that Steam hasn't released yet. It's added to your balance automatically.");
+        let label = t!("Pending: {amount}", amount = model::format_money(pending, currency));
+        if w::menu_item_tinted(ui, t, icons::CLOCK, &label, Some(t.away)).on_hover_text(note).clicked() {
+            actions.push(nav("settings", "wallet"));
+        }
+        w::menu_line(ui, t);
+    }
+    let item = |ui: &mut Ui, icon: &str, label: &str| w::menu_item(ui, t, icon, label).clicked();
+    if item(ui, icons::PLUS, t!("Add funds…")) {
+        crate::links::open_http("https://store.steampowered.com/steamaccount/addfunds");
+    }
+    if item(ui, icons::TAG, t!("Redeem a Steam Wallet code…")) {
+        crate::links::open_http("https://store.steampowered.com/account/redeemwalletcode");
+    }
+    if item(ui, icons::STOREFRONT, t!("My market listings")) {
+        actions.push(nav("inventory", "listings"));
+    }
+    if item(ui, icons::SCROLL, t!("Purchase history")) {
+        actions.push(nav("settings", "history"));
+    }
+    if item(ui, icons::COINS, t!("Wallet & Purchases")) {
+        actions.push(nav("settings", "wallet"));
+    }
+}
+
+/// The logo is the app's menu, like Steam's "Steam" menu. Only the logo,
+/// with no name beside it.
+fn app_menu(app: &mut SteamApp, ui: &mut Ui, t: &Theme, actions: &mut Vec<Action>) {
+    let (rect, resp) = ui.allocate_exact_size(vec2(40.0, 40.0), Sense::click());
+    // The theme's icon button look behind the logo.
+    let c = &t.components.icon_button;
+    w::paint_box(ui, t, rect, c, &t.look(c, w::interact(ui, &resp, false)), 0.0);
+    let mut c = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_center_size(rect.center(), vec2(26.0, 26.0))));
+    w::logo(&mut c, t, 26.0);
+    let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text("RuSteamTools");
+    egui::Popup::menu(&resp).width(300.0).show(|ui| {
+        let item = |ui: &mut Ui, icon: &str, label: &str| w::menu_item(ui, t, icon, label).clicked();
+        if item(ui, icons::GEAR, t!("Settings")) {
+            actions.push(Action::Navigate { page: "settings".into(), arg: None });
+        }
+        if item(ui, icons::DOWNLOAD, t!("LuaTools")) {
+            actions.push(Action::Navigate { page: "settings".into(), arg: Some("luatools".into()) });
+        }
+        if item(ui, icons::REFRESH, t!("Check for updates")) {
+            crate::updater::check(ui.ctx().clone(), true);
+        }
+        if item(ui, icons::KEY, t!("Activate a product…")) {
+            app.activate = Some(Default::default());
+        }
+        if item(ui, icons::TAG, t!("Redeem a Steam Wallet code…")) {
+            crate::links::open_http("https://store.steampowered.com/account/redeemwalletcode");
+        }
+        if item(ui, icons::PLUGS, t!("Plugins")) {
+            actions.push(Action::Navigate { page: "settings".into(), arg: Some("plugins".into()) });
+        }
+        w::menu_line(ui, t);
+        if item(ui, icons::USERS, t!("Switch account…")) {
+            app.client.send(Command::LogOut);
+        }
+        if item(ui, icons::POWER, t!("Exit")) {
+            app.request_exit(ui.ctx());
+        }
+    });
+}
+
+/// One search box for everything: your games, your friends, and the store.
+fn search_results(app: &mut SteamApp, ctx: &egui::Context, anchor: Rect, t: &Theme, actions: &mut Vec<Action>) {
+    let q = app.search.trim().to_lowercase();
+    // Store games matching it, asked once typing pauses (the store's own
+    // data and content filter).
+    let query = app.search.trim().to_string();
+    let now = ctx.input(|i| i.time);
+    let (games, loading) = {
+        let env = extensions::Env { state: &app.state, local: &app.local, theme: &app.prefs.theme, zoom: app.prefs.zoom, client: &app.client, actions: &mut *actions };
+        app.registry
+            .with_ext::<crate::builtin::store::Store, _>("store", env, |st, cx| (st.suggestions_for(cx, &query, now).unwrap_or_default(), st.suggestions_loading(&query)))
+            .unwrap_or_default()
+    };
+    // The rows, in sections: (section title, icon, label, a store game, what a click does).
+    let mut rows: Vec<(&'static str, &'static str, String, Option<store::Item>, Action)> = Vec::new();
+    for e in crate::builtin::entries(&app.state, &app.local).into_iter().filter(|e| e.name.to_lowercase().contains(&q)).take(5) {
+        rows.push((t!("Your games"), icons::CONTROLLER, e.name.to_string(), None, Action::Navigate { page: "library".into(), arg: Some(e.app_id.to_string()) }));
+    }
+    for p in app.state.friend_list().into_iter().filter(|p| p.name.to_lowercase().contains(&q)).take(4) {
+        rows.push((t!("Friends"), icons::USER, p.name.clone(), None, Action::OpenChat(p.steam_id)));
+    }
+    let nothing_here = rows.is_empty() && games.is_empty() && !loading;
+    for g in games.into_iter().take(5) {
+        let open = Action::Navigate { page: "store".into(), arg: Some(format!("app:{}", g.app_id)) };
+        rows.push((t!("Store"), icons::STORE, g.name.clone(), Some(g), open));
+    }
+    rows.push((t!("Store"), icons::SEARCH, t!("Search the store for “{q}”", q = app.search.trim()).to_string(), None, Action::Navigate { page: "store".into(), arg: Some(format!("search:{}", app.search.trim())) }));
+    // The arrow keys move a selection through the rows; Enter opens it.
+    if app.search_sel.is_some_and(|i| i >= rows.len()) {
+        app.search_sel = Some(rows.len() - 1);
+    }
+    let mut picked: Option<usize> = app.search_pick.take().and_then(|()| app.search_sel.or(Some(rows.len() - 1)));
+    let pad = t.padding_of(&t.components.menu_item).x;
+    let area = egui::Area::new(egui::Id::unique("global-search"))
+        .order(egui::Order::Foreground)
+        .fixed_pos(anchor.left_bottom() + vec2(0.0, 6.0))
+        .show(ctx, |ui| {
+            w::component_frame(t, &t.components.menu).show(ui, |ui| {
+                // Wider once store games (with pictures and prices) are listed, never past the window.
+                let wide = if rows.iter().any(|r| r.3.is_some()) { t.dense(420.0) } else { 320.0 };
+                ui.set_width(anchor.width().max(wide).min(ctx.content_rect().right() - anchor.left() - 16.0).max(240.0));
+                ui.spacing_mut().item_spacing.y = 0.0;
+                let mut section = "";
+                for (i, (title, icon, label, game, _)) in rows.iter().enumerate() {
+                    if *title != section {
+                        section = title;
+                        if i > 0 {
+                            ui.add_space(t.spacing.sm);
+                        }
+                        ui.horizontal(|ui| {
+                            ui.add_space(pad - 6.0);
+                            w::caption(ui, t, title);
+                        });
+                        ui.add_space(t.spacing.xs);
+                        if *title == t!("Store") && nothing_here {
+                            ui.horizontal(|ui| {
+                                ui.add_space(pad - 6.0);
+                                ui.label(w::body_s(t, t!("No results"), t.text_faint));
+                            });
+                            ui.add_space(t.spacing.xs);
+                        }
+                    }
+                    let r = match game {
+                        Some(g) => crate::builtin::store::suggest::suggestion_row(ui, t, g, app.search_sel == Some(i)),
+                        None => w::menu_row(ui, t, icon, label, app.search_sel == Some(i)),
+                    };
+                    // The pointer takes over the selection, so only one row lights up.
+                    if r.hovered() && ui.input(|inp| inp.pointer.delta() != egui::Vec2::ZERO) {
+                        app.search_sel = Some(i);
+                    }
+                    if r.clicked() {
+                        picked = Some(i);
+                    }
+                }
+            });
+        });
+    if let Some(i) = picked {
+        if let Some((_, _, _, _, action)) = rows.into_iter().nth(i) {
+            actions.push(action);
+        }
+        app.search_open = false;
+        app.search_sel = None;
+        app.search.clear();
+        return;
+    }
+    // Close when clicking anywhere else.
+    let clicked_outside = ctx.input(|i| i.pointer.any_click()) && !area.response.hovered() && !ctx.pointer_hover_pos().is_some_and(|p| anchor.contains(p));
+    if clicked_outside || ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+        app.search_open = false;
+        app.search_sel = None;
+    }
+}
+
+/// "Activate a product" dialog (product keys).
+pub fn activate_dialog(app: &mut SteamApp, ctx: &egui::Context) {
+    let t = app.prefs.theme.clone();
+    let Some(dlg) = &mut app.activate else { return };
+    let mut close = false;
+    crate::client_look::modal(&t, egui::Id::unique("activate")).show(ctx, |ui| {
+        ui.set_width(460.0);
+        if !w::client_menus(&t) {
+            ui.label(w::text(icons::KEY, sz(&t, 28.0), t.accent));
+        }
+        crate::client_look::title(ui, &t, w::text_bold(t!("Activate a product on Steam"), sz(&t, 20.0), t.text));
+        ui.add_space(4.0);
+        ui.label(w::text(t!("Enter a product key from a retail box, a bundle or a gift email."), sz(&t, 13.5), t.text_dim));
+        ui.add_space(10.0);
+        ui.add_enabled(
+            !dlg.busy,
+            egui::TextEdit::singleline(&mut dlg.key).hint_text("XXXXX-XXXXX-XXXXX").font(w::font_semibold(sz(&t, 18.0))).desired_width(f32::INFINITY).margin(vec2(12.0, 10.0)),
+        ).with_edit_menu();
+        match &dlg.result {
+            Some(Ok(items)) => {
+                ui.label(w::text(format!("{}  {}", icons::CHECK, t!("Activated!")), 14.0, t.play));
+                for i in items {
+                    ui.label(w::text(format!("•  {i}"), sz(&t, 13.5), t.text));
+                }
+            }
+            Some(Err(e)) => {
+                ui.label(w::text(format!("{}  {}", icons::WARNING, i18n::tr_dyn(e)), 13.5, t.danger));
+            }
+            None => {}
+        }
+        ui.add_space(12.0);
+        crate::client_look::button_row(ui, &t, |ui| {
+            let ready = dlg.key.trim().len() >= 5 && !dlg.busy;
+            if ui.add_enabled_ui(ready, |ui| crate::client_look::action(ui, &t, None, t!("Activate"), w::Kind::Primary, w::Size::Md)).inner.clicked() {
+                dlg.busy = true;
+                dlg.result = None;
+                app.client.send(Command::ActivateKey { key: dlg.key.trim().to_string() });
+            }
+            if dlg.busy {
+                ui.add(egui::Spinner::new().color(t.accent));
+            }
+            if crate::client_look::action(ui, &t, None, t!("Close"), w::Kind::Secondary, w::Size::Md).clicked() {
+                close = true;
+            }
+        });
+    });
+    if close {
+        app.activate = None;
+    }
+}
+
+/// The account button (Figma `18:1220`): avatar, name and wallet balance
+/// on Bg / Highlight. Its menu has your status, profile, settings, wallet
+/// and sign-out. `wide` shows the balance (it's in the menu either way).
+fn account_menu(app: &mut SteamApp, ui: &mut Ui, t: &Theme, actions: &mut Vec<Action>, wide: bool) {
+    let me = app.state.me().cloned().unwrap_or_default();
+    let name = if app.state.persona_name.is_empty() { &app.state.account } else { &app.state.persona_name };
+    let short: String = if name.chars().count() > 16 { name.chars().take(15).chain(std::iter::once('…')).collect() } else { name.clone() };
+    let color = status_color(t, &me);
+    let wallet = app.state.wallet.map(|(b, c)| model::format_money(b, c)).filter(|_| wide);
+    // Painted as one fixed-size widget so it behaves inside right-to-left layouts.
+    let name_g = ui.painter().layout_no_wrap(short, w::font(sz(&t, 14.0)), t.text);
+    let wallet_g = wallet.map(|s| ui.painter().layout_no_wrap(s, w::font(sz(&t, 14.0)), t.text_dim));
+    let wallet_w = wallet_g.as_ref().map(|g| g.size().x + 8.0).unwrap_or(0.0);
+    let (rect, resp) = ui.allocate_exact_size(vec2(3.0 + 31.0 + 8.0 + name_g.size().x + 8.0 + wallet_w + 24.0, 39.0), Sense::click());
+    // The bar buttons' style (Bg / Highlight in the default theme).
+    let style = &t.components.bar_button;
+    let look = t.look(style, w::interact(ui, &resp, false));
+    w::paint_box(ui, t, rect, style, &look, 0.0);
+    let av = Rect::from_min_size(rect.min + vec2(3.0, 4.0), vec2(31.0, 31.0));
+    if !w::paint_cover(ui, av, &art::avatar(me.avatar_hash.as_deref()), egui::CornerRadius::same(2)) {
+        ui.painter().rect_filled(av, egui::CornerRadius::same(2), t.surface_hover);
+    }
+    // Your status as a small dot on the picture's corner.
+    let dot = av.right_bottom() - vec2(2.0, 2.0);
+    ui.painter().circle_filled(dot, 5.0, t.raised);
+    status_mark(ui.painter(), dot, 3.5, me.state, color);
+    let mut x = av.right() + 8.0;
+    let p = ui.painter();
+    let name_w = name_g.size().x;
+    p.galley(egui::pos2(x, rect.center().y - name_g.size().y / 2.0), name_g, t.text);
+    x += name_w + 8.0;
+    if let Some(g) = wallet_g {
+        p.galley(egui::pos2(x, rect.center().y - g.size().y / 2.0), g, t.text_dim);
+    }
+    p.text(rect.right_center() - vec2(13.0, 0.0), Align2::CENTER_CENTER, icons::CARET_DOWN, w::font(sz(&t, 13.0)), look.icon);
+    let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
+    egui::Popup::menu(&resp).width(t.dense(250.0)).show(|ui| account_menu_rows(app, ui, t, actions, &me));
+}
+
+/// The rows of [`account_menu`], kept short: your status and the wallet
+/// open side menus on hover.
+fn account_menu_rows(app: &mut SteamApp, ui: &mut Ui, t: &Theme, actions: &mut Vec<Action>, me: &model::Persona) {
+    let pad = t.padding_of(&t.components.menu_item).x;
+    let sub_width = t.dense(250.0);
+    // Your status, with its mark where the icon goes; the others on hover.
+    // The client's rows are names only: the chosen status gets a check mark.
+    let client = w::client_menus(t);
+    let r = w::submenu_item(ui, t, "", &i18n::tr_dyn(me.state.label()));
+    if !client {
+        status_mark(ui.painter(), egui::pos2(r.rect.left() + pad, r.rect.center().y), t.dense(5.0), me.state, status_color(t, me));
+    }
+    egui::containers::menu::SubMenu::new().show(ui, &r, |ui| {
+        ui.set_min_width(sub_width);
+        for s in PersonaState::SELECTABLE {
+            let on = me.state == s;
+            let r = w::menu_item_tinted(ui, t, if on && client { icons::CHECK } else { "" }, &i18n::tr_dyn(s.label()), on.then_some(t.accent));
+            let probe = model::Persona { state: s, ..Default::default() };
+            if !client {
+                status_mark(ui.painter(), egui::pos2(r.rect.left() + pad, r.rect.center().y), t.dense(5.0), s, status_color(t, &probe));
+            }
+            if on && !client {
+                ui.painter().text(egui::pos2(r.rect.right() - pad, r.rect.center().y), Align2::RIGHT_CENTER, icons::CHECK, t.font_of(&t.components.menu_item), t.accent);
+            }
+            if r.clicked() {
+                app.client.send(Command::SetPersonaState(s));
+                ui.close();
+            }
+        }
+    });
+    w::menu_line(ui, t);
+    // The design's rows (Figma "account" `18:1282`), with your profile first.
+    let nav = |page: &str, arg: Option<&str>| Action::Navigate { page: page.into(), arg: arg.map(String::from) };
+    if w::menu_item(ui, t, icons::USER_CIRCLE, t!("View profile")).clicked() {
+        actions.push(nav("profile", None));
+    }
+    if w::menu_item(ui, t, icons::NOTE, t!("Account Details")).clicked() {
+        actions.push(nav("settings", None));
+    }
+    // The balance, with the wallet's actions on hover.
+    if let Some((balance, currency)) = app.state.wallet {
+        let r = w::submenu_item(ui, t, icons::COINS, &model::format_money(balance, currency));
+        let r = r.on_hover_text(t!("Available to spend"));
+        egui::containers::menu::SubMenu::new().show(ui, &r, |ui| {
+            ui.set_min_width(sub_width);
+            wallet_section(ui, t, app.state.wallet_pending, currency, actions);
+        });
+    }
+    w::menu_line(ui, t);
+    // Your profile's settings here; the app's own are in the logo menu.
+    if w::menu_item(ui, t, icons::SLIDERS, t!("Profile Settings")).clicked() {
+        actions.push(nav("profile", Some("edit")));
+    }
+    crate::offline_ui::account_items(app, ui, t);
+    // Quick account switching (#268): switch directly to another saved account
+    // or jump straight to the sign-in form to add a new one.
+    let current = app.state.account.as_str();
+    let others: Vec<client::store::SavedAccount> = app.saved.iter().filter(|a| !a.account_name.eq_ignore_ascii_case(current)).cloned().collect();
+    if !others.is_empty() {
+        let r = w::submenu_item(ui, t, icons::USERS, t!("Switch account"));
+        egui::containers::menu::SubMenu::new().show(ui, &r, |ui| {
+            ui.set_min_width(sub_width);
+            for acc in &others {
+                let label = if acc.persona_name.is_empty() { acc.account_name.as_str() } else { acc.persona_name.as_str() };
+                if w::menu_item(ui, t, icons::USER_CIRCLE, label).clicked() {
+                    app.login.pending_switch = Some(acc.account_name.clone());
+                    app.client.send(Command::LogOut);
+                }
+            }
+            w::menu_line(ui, t);
+            if w::menu_item(ui, t, icons::PLUS, t!("Add account…")).clicked() {
+                app.login.pending_switch = None;
+                app.login.adding = true;
+                app.client.send(Command::LogOut);
+            }
+        });
+    } else if w::menu_item(ui, t, icons::PLUS, t!("Add account…")).clicked() {
+        app.login.pending_switch = None;
+        app.login.adding = true;
+        app.client.send(Command::LogOut);
+    }
+    if w::menu_item(ui, t, icons::SIGN_OUT, t!("Sign Out")).clicked() {
+        app.login.pending_switch = None;
+        app.login.adding = false;
+        app.client.send(Command::LogOut);
+    }
+    if w::menu_item_tinted(ui, t, icons::POWER, t!("Exit"), Some(t.danger)).clicked() {
+        app.request_exit(ui.ctx());
+    }
+}
+
+/// The bottom bar (`layout.status_bar`): what's downloading, what you're
+/// playing, and Friends & Chat.
+fn status_bar(app: &mut SteamApp, ui: &mut Ui, t: &Theme) {
+    ui.horizontal_centered(|ui| {
+        let dl = ui.add(egui::Label::new(w::text(format!("{}  {}", icons::DOWNLOAD, t!("Downloads")), 12.5, t.text_dim)).sense(Sense::click()));
+        if dl.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+            app.navigate("downloads".into(), None);
+        }
+        // Same state as the Downloads page: what's downloading and what's waiting.
+        let active = app.state.downloads.values().find(|d| !matches!(d.phase, model::DownloadPhase::Done | model::DownloadPhase::Failed)).cloned();
+        let waiting = app.state.download_queue.iter().filter(|id| active.as_ref().is_none_or(|d| d.app_id != **id)).count();
+        match &active {
+            Some(d) => {
+                let name = app.state.app_name(d.app_id).unwrap_or("").to_string();
+                // The same measure as the Downloads page (what this download fetches).
+                let pct = d.fraction() as f64 * 100.0;
+                let text = if d.paused { t!("{game}: paused at {pct}%", game = name, pct = format!("{pct:.0}")) } else { t!("{game}: {pct}%", game = name, pct = format!("{pct:.0}")) };
+                ui.label(w::text(text, sz(&t, 12.5), t.accent));
+                w::progress(ui, t, (pct / 100.0) as f32, 90.0);
+                if let Some(speeds) = download_speeds(app) {
+                    ui.label(w::text(speeds, sz(&t, 12.5), t.text_dim));
+                }
+                if waiting > 0 {
+                    ui.label(w::text(t!("+{n} queued", n = waiting), sz(&t, 12.5), t.text_faint));
+                }
+            }
+            None if waiting > 0 => {
+                ui.label(w::text(t!("{n} queued", n = waiting), sz(&t, 12.5), t.text_faint));
+            }
+            None => {
+                ui.label(w::text(t!("Nothing in the queue"), sz(&t, 12.5), t.text_faint));
+            }
+        }
+        if !app.state.online() {
+            ui.label(w::text(t!("· paused while offline"), sz(&t, 12.5), t.away));
+        }
+        if let Some(id) = app.state.playing {
+            ui.add_space(16.0);
+            let name = app.state.app_name(id).unwrap_or("").to_string();
+            ui.label(w::text(format!("{}  {}", icons::CONTROLLER, t!("Playing {game}", game = name)), 12.5, t.in_game));
+            ui.label(w::text(t!("· Shift+Tab opens the overlay"), sz(&t, 12.5), t.text_faint));
+        }
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            let online = app.state.friend_list().iter().filter(|p| p.state != PersonaState::Offline).count();
+            let label = format!("{}  {}  ·  {}", icons::CHATS, t!("Friends & Chat"), t!("{n} online", n = online));
+            let r = ui.add(egui::Label::new(w::text_medium(label, sz(&t, 12.5), t.text_dim)).sense(Sense::click()));
+            if r.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                app.friends_window.open = !app.friends_window.open;
+            }
+        });
+    });
+}
+
+/// The mark for a status in pickers: a dot, with a bar for Do Not Disturb
+/// and an empty ring for Invisible, so they differ by more than color.
+pub fn status_mark(p: &egui::Painter, at: egui::Pos2, r: f32, state: PersonaState, color: egui::Color32) {
+    match state {
+        PersonaState::Invisible | PersonaState::Offline => {
+            p.circle_stroke(at, r - 0.75, egui::Stroke::new(1.5, color));
+        }
+        PersonaState::Busy => {
+            p.circle_filled(at, r, color);
+            p.line_segment([at - vec2(r * 0.55, 0.0), at + vec2(r * 0.55, 0.0)], egui::Stroke::new(1.6, egui::Color32::WHITE));
+        }
+        _ => {
+            p.circle_filled(at, r, color);
+        }
+    }
+}
+
+pub fn status_color(t: &Theme, p: &Persona) -> egui::Color32 {
+    if p.in_game() {
+        return t.in_game;
+    }
+    match p.state {
+        PersonaState::Offline | PersonaState::Invisible => t.text_faint,
+        // Do not disturb in red, like the tray menu; away and snooze in amber.
+        PersonaState::Busy => t.danger,
+        PersonaState::Away | PersonaState::Snooze => t.away,
+        _ => t.online,
+    }
+}
+
+/// What a friend can be invited to while you play, like Steam's friend menu.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Invite {
+    /// The game's matchmaking lobby.
+    Lobby(model::AppId, u64),
+    /// The game itself, with its join string (rich presence `connect`).
+    Game(model::AppId, String),
+    /// Just start the game (it says nothing about how to join).
+    Play(model::AppId),
+}
+
+/// The invites that make sense right now, best first, with their labels.
+pub fn invite_options(state: &client::State) -> Vec<(Invite, String)> {
+    let Some(app) = state.playing else { return Vec::new() };
+    let mut out = Vec::new();
+    if let Some(lobby) = state.game_lobby {
+        out.push((Invite::Lobby(app, lobby), t!("Invite to lobby").to_string()));
+    }
+    if let Some(connect) = state.game_connect.clone() {
+        out.push((Invite::Game(app, connect), t!("Invite to game").to_string()));
+    }
+    if out.is_empty() {
+        let game = state.app_name(app).unwrap_or_default().to_string();
+        out.push((Invite::Play(app), t!("Invite to play {game}", game = game).to_string()));
+    }
+    out
+}
+
+/// Send an invite. Lobby invites are Steam's own (every client shows them).
+/// The others are a `steam://run` link with the join arguments: Steam
+/// strips invite markup that doesn't come from its own client, and any Steam
+/// client opens the link. Ours shows it as an invite card.
+pub fn send_invite(app: &mut SteamApp, to: &Persona, invite: Invite, actions: &mut Vec<Action>) {
+    let friend = to.steam_id;
+    let game = |id| app.state.app_name(id).unwrap_or_default().to_string();
+    match invite {
+        Invite::Lobby(app_id, lobby) => app.client.send(Command::InviteToLobby { app_id, lobby, friend }),
+        Invite::Game(app_id, connect) => {
+            let link = model::GameInvite { app_id, connect }.link();
+            let text = t!("Join me in {game}! {link}", game = game(app_id), link = link).to_string();
+            app.client.send(Command::SendMessage { to: friend, text });
+        }
+        Invite::Play(app_id) => {
+            let link = model::GameInvite { app_id, connect: String::new() }.link();
+            let text = t!("Play {game} with me! {link}", game = game(app_id), link = link).to_string();
+            app.client.send(Command::SendMessage { to: friend, text });
+        }
+    }
+    let offline = to.state == PersonaState::Offline;
+    actions.push(Action::Toast(if offline { t!("Invite sent. {name} will see it when they come online.", name = to.name) } else { t!("Invite sent to {name}", name = to.name) }));
+}
+
+/// Where a game opens: your library if you own it, else its store page.
+pub fn game_page(state: &client::State, app: model::AppId) -> Action {
+    let owned = state.apps.as_ref().is_some_and(|a| a.contains_key(&app));
+    if owned {
+        Action::Navigate { page: "library".into(), arg: Some(app.to_string()) }
+    } else {
+        Action::Navigate { page: "store".into(), arg: Some(format!("app:{app}")) }
+    }
+}
+
+pub fn status_text(state: &client::State, p: &Persona) -> String {
+    let game = p.game_app_id.and_then(|id| state.app_name(id).map(String::from)).or_else(|| p.game_name.clone());
+    if p.in_game() {
+        let mut line = t!("Playing {game}", game = game.unwrap_or_else(|| t!("a game").to_string()));
+        if let Some(rich) = &p.rich_status {
+            line = format!("{line} · {rich}");
+        }
+        return line;
+    }
+    match (p.state, p.last_logoff) {
+        (PersonaState::Offline, Some(t)) if t > 0 => t!("Last online {when}", when = ui::ago(t)),
+        (s, _) => i18n::tr_dyn(s.label()),
+    }
+}
+
+fn draw_toast_cards(ui: &mut Ui, t: &Theme, toasts: &[crate::app::Toast], open_report: &mut Option<String>) {
+    for toast in toasts.iter().rev().take(4) {
+        let card = w::component_frame(t, &t.components.toast).show(ui, |ui| {
+            ui.set_width(320.0);
+            ui.horizontal(|ui| {
+                if let Some(url) = &toast.avatar {
+                    w::avatar(ui, t, url, 36.0, None);
+                    ui.add_space(6.0);
+                }
+                ui.vertical(|ui| {
+                    ui.label(w::text_semibold(&toast.title, sz(t, 14.0), t.text));
+                    if !toast.body.is_empty() {
+                        ui.add(egui::Label::new(w::text(&toast.body, sz(t, 13.0), t.text_dim)).wrap().selectable(true));
+                    }
+                    if let Some(err) = &toast.report_error {
+                        ui.add_space(6.0);
+                        if w::button(ui, t, Some(icons::WARNING), t!("Report issue"), w::Kind::Secondary, w::Size::Sm).clicked() {
+                            *open_report = Some(err.clone());
+                        }
+                    }
+                });
+            });
+        });
+        // Accent bar inside the card, sized to it once the text is laid out.
+        let r = card.response.rect;
+        let bar = Rect::from_min_max(egui::pos2(r.left() + 9.0, r.top() + 10.0), egui::pos2(r.left() + 12.0, r.bottom() - 10.0));
+        let mark = t.look(&t.components.toast, ui::theme::Interact { selected: true, ..Default::default() });
+        if let ui::theme::ResolvedFill::Color(c) = mark.fill {
+            ui.painter().rect_filled(bar, egui::CornerRadius::same(2), c);
+        }
+        ui.add_space(8.0);
+    }
+}
+
+pub fn toasts(app: &mut SteamApp, ctx: &egui::Context) {
+    let now = ctx.input(|i| i.time);
+    app.toasts.retain(|t| t.until > now);
+    if app.toasts.is_empty() {
+        return;
+    }
+    let t = app.prefs.theme.clone();
+    let minimized = ctx.input(|i| i.viewport().minimized.unwrap_or(false));
+    let mut open_report: Option<String> = None;
+    static TOAST_REPORT: std::sync::LazyLock<std::sync::Mutex<Option<String>>> = std::sync::LazyLock::new(Default::default);
+    if let Ok(mut pending) = TOAST_REPORT.lock() {
+        if let Some(err) = pending.take() {
+            open_report = Some(err);
+        }
+    }
+    if minimized {
+        // When the main window is minimized, show active pop-ups in a small
+        // borderless always-on-top deferred viewport (an immediate viewport
+        // panics under eframe 0.37 when rendered inside `new_events`, #342).
+        let count = app.toasts.len().min(4) as f32;
+        let size = vec2(352.0, (count * 76.0).max(76.0));
+        let mut builder = egui::ViewportBuilder::default()
+            .with_decorations(false)
+            .with_transparent(true)
+            .with_always_on_top()
+            .with_resizable(false)
+            .with_taskbar(false)
+            .with_active(false)
+            .with_inner_size(size);
+        if let Some(mon) = ctx.input(|i| i.viewport().monitor_size) {
+            builder = builder.with_position(egui::pos2((mon.x - size.x - 16.0).max(0.0), (mon.y - size.y - 56.0).max(0.0)));
+        }
+        let snapshot = app.toasts.clone();
+        let t_popup = t.clone();
+        ctx.show_viewport_deferred(egui::ViewportId::from_hash_of("steam-toasts-popup"), builder, move |ui, _| {
+            let mut report = None;
+            egui::CentralPanel::default().frame(egui::Frame::NONE).show(ui, |ui| {
+                ui.with_layout(Layout::bottom_up(Align::Max), |ui| {
+                    draw_toast_cards(ui, &t_popup, &snapshot, &mut report);
+                });
+            });
+            if let Some(err) = report {
+                if let Ok(mut pending) = TOAST_REPORT.lock() {
+                    *pending = Some(err);
+                }
+            }
+        });
+    } else {
+        let footer = footer_height(&t);
+        let above = if footer > 0.0 { footer + 14.0 } else { 20.0 };
+        egui::Area::new(egui::Id::unique("toasts"))
+            .anchor(Align2::RIGHT_BOTTOM, vec2(-20.0, -above))
+            .order(egui::Order::Foreground)
+            .show(ctx, |ui| {
+                draw_toast_cards(ui, &t, &app.toasts, &mut open_report);
+            });
+    }
+    if let Some(err) = open_report {
+        app.open_report(err);
+    }
+    ctx.request_repaint_after(std::time::Duration::from_millis(200));
+}
+
+/// Modal previewing a scrubbed diagnostic report before opening a pre-filled
+/// GitHub issue or saving the log to disk.
+pub fn report_dialog(app: &mut SteamApp, ctx: &egui::Context) {
+    let Some(mut dlg) = app.report_dialog.take() else { return };
+    let t = app.prefs.theme.clone();
+    let mut close = false;
+    let mut toast_saved: Option<String> = None;
+    let width = (ctx.content_rect().width() - 64.0).clamp(320.0, 620.0);
+
+    egui::Area::new(egui::Id::unique("report_backdrop"))
+        .fixed_pos(ctx.content_rect().min)
+        .order(egui::Order::Middle)
+        .show(ctx, |ui| {
+            let screen = ctx.content_rect();
+            ui.painter().rect_filled(screen, 0.0, egui::Color32::from_black_alpha(150));
+            let _ = ui.allocate_rect(screen, egui::Sense::click());
+        });
+
+    egui::Window::new(t!("Report an issue"))
+        .id(egui::Id::unique("report_dialog"))
+        .order(egui::Order::Foreground)
+        .collapsible(false)
+        .resizable(false)
+        .anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0))
+        .fixed_size(vec2(width, 460.0))
+        .frame(if w::client_menus(&t) { crate::client_look::dialog_frame(&t) } else { w::card(&t) })
+        .show(ctx, |ui| {
+            ui.label(w::body_s(&t, t!("Review what will be shared. Tokens, SteamIDs, and your home path are removed automatically."), t.text_dim));
+            ui.add_space(t.spacing.sm);
+            ui.label(w::text_semibold(t!("What happened? (optional)"), t.typography.body_s.size, t.text));
+            ui.add_space(4.0);
+            ui.add(
+                egui::TextEdit::multiline(&mut dlg.note)
+                    .desired_width(f32::INFINITY)
+                    .desired_rows(2)
+                    .hint_text(t!("Steps to reproduce or extra context…")),
+            );
+            ui.add_space(t.spacing.sm);
+            let preview = crate::diagnostics::report_markdown(&dlg.error, &dlg.note, &dlg.logs);
+            ui.label(w::text_semibold(t!("Preview"), t.typography.body_s.size, t.text));
+            ui.add_space(4.0);
+            egui::Frame::new()
+                .fill(t.raised)
+                .corner_radius(t.corner_small())
+                .stroke(egui::Stroke::new(1.0, t.border))
+                .inner_margin(egui::Margin::same(8))
+                .show(ui, |ui| {
+                    egui::ScrollArea::vertical().id_salt("report_preview").max_height(210.0).show(ui, |ui| {
+                        let mut text = preview.clone();
+                        ui.add(
+                            egui::TextEdit::multiline(&mut text)
+                                .font(egui::TextStyle::Monospace)
+                                .desired_width(f32::INFINITY)
+                                .interactive(true),
+                        );
+                    });
+                });
+            ui.add_space(t.spacing.md);
+            ui.horizontal(|ui| {
+                if crate::client_look::action(ui, &t, Some(icons::EXTERNAL), t!("Open GitHub issue"), w::Kind::Primary, w::Size::Md).clicked() {
+                    ctx.copy_text(preview.clone());
+                    let short_err = dlg.error.lines().next().unwrap_or("Error").chars().take(72).collect::<String>();
+                    let title = format!("[Bug] {short_err}");
+                    let url = crate::diagnostics::github_issue_url(&title, &preview);
+                    crate::links::open_http(&url);
+                    toast_saved = Some(t!("Report copied to clipboard and opened in browser").to_string());
+                    close = true;
+                }
+                if crate::client_look::action(ui, &t, Some(icons::DOWNLOAD), t!("Save log…"), w::Kind::Secondary, w::Size::Md).clicked() {
+                    if let Some(path) = rfd::FileDialog::new()
+                        .set_file_name("rusteamtools-report.md")
+                        .save_file()
+                    {
+                        if std::fs::write(&path, &preview).is_ok() {
+                            toast_saved = Some(t!("Saved report to file").to_string());
+                        }
+                    }
+                }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if crate::client_look::action(ui, &t, None, t!("Close"), w::Kind::Ghost, w::Size::Md).clicked() {
+                        close = true;
+                    }
+                });
+            });
+        });
+
+    if let Some(msg) = toast_saved {
+        let now = ctx.input(|i| i.time);
+        app.toast(now, t!("Report an issue"), msg);
+    }
+    if !close {
+        app.report_dialog = Some(dlg);
+    }
+}
+
+/// Dialogs opened from a friend's menu.
+#[derive(Clone)]
+pub enum FriendDialog {
+    Nickname { id: model::SteamId, text: String },
+    Server { name: String, game: model::AppId, addr: String },
+    Remove { id: model::SteamId, name: String },
+    Block { id: model::SteamId, name: String },
+}
+
+/// Draw the open friend dialog, in the window it was opened from.
+pub fn friend_dialogs(app: &mut SteamApp, ctx: &egui::Context) {
+    let Some((vp, dialog)) = app.friend_dialog.clone() else { return };
+    if vp != ctx.viewport_id() {
+        return;
+    }
+    let t = app.prefs.theme.clone();
+    let mut close = false;
+    let mut keep = dialog.clone();
+    // Fits narrow windows too (the Friends window can be ~300 px wide).
+    let width = (ctx.content_rect().width() - 64.0).clamp(220.0, 400.0);
+    crate::client_look::modal(&t, egui::Id::unique("friend-dialog")).show(ctx, |ui| {
+        ui.set_width(width);
+        match &mut keep {
+            FriendDialog::Nickname { id, text } => {
+                crate::client_look::title(ui, &t, w::text_bold(t!("Add a nickname"), sz(&t, 17.0), t.text));
+                ui.label(w::text(t!("Only you see it. Steam keeps it on all your devices."), sz(&t, 12.5), t.text_dim));
+                ui.add_space(8.0);
+                let r = ui.add(egui::TextEdit::singleline(text).desired_width(f32::INFINITY).hint_text(t!("Nickname"))).with_edit_menu();
+                r.request_focus();
+                ui.add_space(10.0);
+                crate::client_look::button_row(ui, &t, |ui| {
+                    let save = crate::client_look::action(ui, &t, None, t!("Save"), w::Kind::Primary, w::Size::Sm).clicked() || ui.input(|i| i.key_pressed(egui::Key::Enter));
+                    if save {
+                        let nick = text.trim().to_string();
+                        app.client.send(Command::SetNickname { steam_id: *id, nickname: (!nick.is_empty()).then_some(nick) });
+                        close = true;
+                    }
+                    if crate::client_look::action(ui, &t, None, t!("Cancel"), w::Kind::Ghost, w::Size::Sm).clicked() {
+                        close = true;
+                    }
+                });
+            }
+            FriendDialog::Server { name, game, addr } => {
+                let game_name = app.state.app_name(*game).unwrap_or_default().to_string();
+                crate::client_look::title(ui, &t, w::text_bold(t!("{name}'s server", name = name), sz(&t, 17.0), t.text));
+                ui.label(w::text(&game_name, sz(&t, 12.5), t.text_dim));
+                ui.add_space(8.0);
+                match app.state.servers.get(addr.as_str()) {
+                    None => {
+                        ui.label(w::text(t!("Asking the server…"), sz(&t, 13.0), t.text_dim));
+                    }
+                    Some(Err(e)) => {
+                        ui.label(w::text(e, sz(&t, 13.0), t.text_dim));
+                    }
+                    Some(Ok(s)) => {
+                        egui::Grid::new("server-info").num_columns(2).spacing(vec2(14.0, 6.0)).show(ui, |ui| {
+                            for (k, v) in [
+                                (t!("Name"), s.name.clone()),
+                                (t!("Map"), s.map.clone()),
+                                (t!("Players"), format!("{} / {}{}", s.players, s.max_players, if s.bots > 0 { format!(" (+{} bots)", s.bots) } else { String::new() })),
+                                (t!("Ping"), format!("{} ms", s.ping_ms)),
+                                (t!("Anti-cheat"), if s.vac { "VAC".to_string() } else { "—".to_string() }),
+                                (t!("Password"), if s.password { t!("Yes").to_string() } else { t!("No").to_string() }),
+                            ] {
+                                ui.label(w::text_bold(k.to_uppercase(), sz(&t, 10.5), t.text_faint));
+                                ui.add(egui::Label::new(w::text(v, sz(&t, 13.0), t.text)).truncate());
+                                ui.end_row();
+                            }
+                        });
+                    }
+                }
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    ui.label(w::text(addr.as_str(), sz(&t, 12.5), t.text_dim));
+                    if ui.small_button(t!("Copy")).clicked() {
+                        ui.ctx().copy_text(addr.clone());
+                    }
+                });
+                ui.add_space(10.0);
+                crate::client_look::button_row(ui, &t, |ui| {
+                    if let Some(g) = app.local.games.iter().find(|g| g.app_id == *game) {
+                        if crate::client_look::action(ui, &t, Some(icons::PLAY), t!("Join"), w::Kind::Primary, w::Size::Sm).clicked() {
+                            app.client.send(Command::Launch { app_id: *game, install_dir: g.install_dir.clone(), args: client::LaunchArgs::connect(format!("+connect {addr}")) });
+                            close = true;
+                        }
+                    }
+                    if crate::client_look::action(ui, &t, Some(icons::REFRESH), t!("Refresh"), w::Kind::Secondary, w::Size::Sm).clicked() {
+                        app.client.send(Command::QueryServer { addr: addr.clone() });
+                    }
+                    if crate::client_look::action(ui, &t, None, t!("Close"), w::Kind::Ghost, w::Size::Sm).clicked() {
+                        close = true;
+                    }
+                });
+            }
+            FriendDialog::Remove { id, name } => {
+                crate::client_look::title(ui, &t, w::text_bold(t!("Remove {name} from your friends?", name = name), sz(&t, 17.0), t.text));
+                ui.add_space(12.0);
+                crate::client_look::button_row(ui, &t, |ui| {
+                    if crate::client_look::action(ui, &t, None, t!("Remove friend"), w::Kind::Danger, w::Size::Sm).clicked() {
+                        app.client.send(Command::RemoveFriend { steam_id: *id });
+                        close = true;
+                    }
+                    if crate::client_look::action(ui, &t, None, t!("Cancel"), w::Kind::Ghost, w::Size::Sm).clicked() {
+                        close = true;
+                    }
+                });
+            }
+            FriendDialog::Block { id, name } => {
+                crate::client_look::title(ui, &t, w::text_bold(t!("Block all communication with {name}?", name = name), sz(&t, 17.0), t.text));
+                ui.add(egui::Label::new(w::text(t!("They'll be removed from your friends and can't message you or invite you."), sz(&t, 12.5), t.text_dim)).wrap());
+                ui.add_space(12.0);
+                crate::client_look::button_row(ui, &t, |ui| {
+                    if crate::client_look::action(ui, &t, None, t!("Block"), w::Kind::Danger, w::Size::Sm).clicked() {
+                        app.client.send(Command::BlockFriend { steam_id: *id, block: true });
+                        close = true;
+                    }
+                    if crate::client_look::action(ui, &t, None, t!("Cancel"), w::Kind::Ghost, w::Size::Sm).clicked() {
+                        close = true;
+                    }
+                });
+            }
+        }
+    });
+    if close {
+        app.friend_dialog = None;
+    } else if let Some((_, d)) = &mut app.friend_dialog {
+        *d = keep;
+    }
+}
+
+/// Asked once of people who used the app before the redesign: try the new
+/// look, or keep the one they have. Either answer is remembered; the theme
+/// can be changed any time in Settings → Appearance.
+pub fn new_look_prompt(app: &mut SteamApp, ctx: &egui::Context, actions: &mut Vec<Action>) {
+    if !(app.prefs.wants_new_look_offer() || app.force_new_look_prompt) {
+        return;
+    }
+    let t = app.prefs.theme.clone();
+    let new = ui::themes::default_theme();
+    let mut answer: Option<bool> = None;
+    crate::client_look::modal(&t, egui::Id::unique("new-look")).show(ctx, |ui| {
+        ui.set_width(560.0);
+        crate::client_look::title(ui, &t, w::heading_m(&t, t!("A new look for RuSteamTools"), t.text));
+        ui.add_space(4.0);
+        ui.add(egui::Label::new(w::body_m(&t, t!("RuSteamTools has a fresh design. Want to try it? You can switch back any time in Settings → Appearance."), t.text_dim)).wrap());
+        ui.add_space(14.0);
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 16.0;
+            for (theme, label, pick) in [(&new, t!("New|look"), true), (&t, t!("Current|look"), false)] {
+                ui.vertical(|ui| {
+                    let (rect, resp) = ui.allocate_exact_size(vec2(264.0, 150.0), Sense::click());
+                    look_preview(ui, theme, rect);
+                    let hover = ui.ctx().animate_bool_with_time(resp.id, resp.hovered(), 0.1);
+                    ui.painter().rect_stroke(rect, t.corner(), Stroke::new(1.0 + hover, w::mix(t.border, t.accent, hover)), egui::StrokeKind::Outside);
+                    if resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                        answer = Some(pick);
+                    }
+                    ui.label(w::body_s(&t, format!("{label} · {}", theme.name), t.text_dim));
+                });
+            }
+        });
+        ui.add_space(16.0);
+        crate::client_look::button_row(ui, &t, |ui| {
+            if crate::client_look::action(ui, &t, None, t!("Try the new look"), w::Kind::Primary, w::Size::Md).clicked() {
+                answer = Some(true);
+            }
+            if crate::client_look::action(ui, &t, None, t!("Keep my current look"), w::Kind::Secondary, w::Size::Md).clicked() {
+                answer = Some(false);
+            }
+        });
+    });
+    if let Some(try_new) = answer {
+        app.prefs.new_look_offered = true;
+        app.force_new_look_prompt = false;
+        if try_new {
+            actions.push(Action::SetTheme(new));
+        }
+    }
+}
+
+/// A small picture of a theme: its top bar, page bar, page and cards,
+/// drawn from its own colors and corners.
+fn look_preview(ui: &Ui, t: &Theme, rect: Rect) {
+    let p = ui.painter_at(rect);
+    let r = t.corner();
+    p.rect_filled(rect, r, t.bg);
+    let page = rect.shrink(0.0);
+    w::paint_background(ui, t, Rect::from_min_max(page.min + vec2(0.0, 30.0), page.max), "library");
+    let top = Rect::from_min_size(rect.min, vec2(rect.width(), 16.0));
+    p.rect_filled(top, egui::CornerRadius { nw: r.nw, ne: r.ne, sw: 0, se: 0 }, t.chrome);
+    // Sections across the top bar, the open one in the accent.
+    for i in 0..4 {
+        let c = if i == 2 { t.accent } else { t.text_dim };
+        p.rect_filled(Rect::from_min_size(rect.min + vec2(30.0 + i as f32 * 26.0, 6.0), vec2(18.0, 4.0)), egui::CornerRadius::same(1), c);
+    }
+    let mut y = top.bottom();
+    if t.layout.page_bar {
+        let bar = Rect::from_min_size(egui::pos2(rect.left(), y), vec2(rect.width(), 14.0));
+        p.rect_filled(bar, egui::CornerRadius::ZERO, t.tertiary);
+        p.rect_filled(Rect::from_min_size(bar.min + vec2(6.0, 3.0), vec2(22.0, 8.0)), t.corner_small(), t.accent_2);
+        y = bar.bottom();
+    }
+    // A card with a Play button, and a row of game covers.
+    let card = Rect::from_min_size(egui::pos2(rect.left() + 10.0, y + 10.0), vec2(rect.width() - 20.0, 44.0));
+    p.rect_filled(card, t.corner(), t.surface);
+    p.rect_filled(Rect::from_min_size(card.min + vec2(10.0, 10.0), vec2(80.0, 6.0)), egui::CornerRadius::same(2), t.text);
+    p.rect_filled(Rect::from_min_size(card.min + vec2(10.0, 22.0), vec2(34.0, 14.0)), t.corner_small(), t.play);
+    for i in 0..5 {
+        let x = rect.left() + 10.0 + i as f32 * 49.0;
+        p.rect_filled(Rect::from_min_size(egui::pos2(x, card.bottom() + 10.0), vec2(42.0, 56.0)), t.corner_small(), w::mix(t.surface_hover, t.accent, 0.08 * i as f32));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use egui::{Pos2, pos2};
+
+    /// Which menus show on each frame (60 a second) while the pointer goes to
+    /// each of `path` at its frame. The header: "store" from x = 100 and
+    /// "community" from x = 200, which have menus, then "downloads" from
+    /// x = 300, which has none. Each is 80 wide and 40 high.
+    fn menus(path: &[(usize, Pos2)], frames: usize) -> Vec<Vec<&'static str>> {
+        let egui = egui::Context::default();
+        let theme = ui::themes::default_theme();
+        (0..frames)
+            .map(|frame| {
+                let events = path.iter().filter(|(at, _)| *at == frame).map(|(_, p)| egui::Event::PointerMoved(*p)).collect();
+                let raw = egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(800.0, 400.0))), time: Some(frame as f64 / 60.0), events, ..Default::default() };
+                let mut open = Vec::new();
+                egui
+                    .run_ui(raw, |ui| {
+                        open.clear();
+                        for (i, id) in ["store", "community", "downloads"].into_iter().enumerate() {
+                            let rect = Rect::from_min_size(pos2(100.0 + i as f32 * 100.0, 0.0), vec2(80.0, 40.0));
+                            let tab = ui.interact(rect, egui::Id::unique(("tab", id)), Sense::click_and_drag());
+                            if id != "downloads" && hover_popup(ui, section_menu_id(id), &theme, &tab, |ui| ui.allocate_space(vec2(200.0, 150.0))).is_some() {
+                                open.push(id);
+                            }
+                        }
+                    })
+                    .drop_without_applying_deltas();
+                open
+            })
+            .collect()
+    }
+
+    const STORE: Pos2 = pos2(140.0, 20.0);
+    const COMMUNITY: Pos2 = pos2(240.0, 20.0);
+    const DOWNLOADS: Pos2 = pos2(340.0, 20.0);
+
+    #[test]
+    fn moving_to_the_next_section_replaces_its_menu() {
+        // Also along the very bottom of the header, right above the menu.
+        for y in [20.0, 39.0] {
+            for (from, to, a, b) in [(STORE, COMMUNITY, "store", "community"), (COMMUNITY, STORE, "community", "store")] {
+                let seen = menus(&[(2, pos2(from.x, y)), (30, pos2(to.x, y))], 60);
+                assert_eq!(seen[29], [a]);
+                assert_eq!(seen[59], [b], "{a} to {b} at {y}");
+                assert!(seen.iter().all(|open| open.len() < 2), "never two at once, {a} to {b} at {y}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_section_without_a_menu_closes_the_open_one() {
+        // Downloads' left end is above Store's menu's right end.
+        let seen = menus(&[(2, STORE), (30, pos2(302.0, 20.0))], 60);
+        assert_eq!(seen[29], ["store"]);
+        assert!(seen[59].is_empty());
+        let seen = menus(&[(2, COMMUNITY), (30, DOWNLOADS)], 60);
+        assert_eq!(seen[29], ["community"]);
+        assert!(seen[59].is_empty());
+    }
+
+    #[test]
+    fn the_pointer_can_reach_the_menu() {
+        // Slowly straight down, resting in the gap under the section.
+        let seen = menus(&[(2, STORE), (30, pos2(140.0, 41.0)), (60, pos2(140.0, 90.0))], 90);
+        assert!(seen[29..].iter().all(|open| open == &["store"]));
+        // Across the corner of the next section, on the way to the menu.
+        let seen = menus(&[(2, STORE), (30, pos2(210.0, 35.0)), (34, pos2(230.0, 90.0))], 90);
+        assert!(seen[29..].iter().all(|open| open == &["store"]));
+        // And away from it all.
+        let seen = menus(&[(2, STORE), (30, pos2(140.0, 90.0)), (60, pos2(700.0, 300.0))], 90);
+        assert_eq!(seen[59], ["store"]);
+        assert!(seen[60].is_empty());
+    }
+}
